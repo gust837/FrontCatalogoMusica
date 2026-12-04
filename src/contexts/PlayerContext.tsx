@@ -1,0 +1,294 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { musicaService } from '../services/musicaService';
+import type { LetraResposta, Musica } from '../types/musica';
+
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        elementId: string,
+        config: {
+          height: string;
+          width: string;
+          videoId: string;
+          playerVars?: Record<string, number>;
+          events?: {
+            onReady?: (e: { target: YTPlayerInstance }) => void;
+            onStateChange?: (e: { data: number }) => void;
+          };
+        }
+      ) => YTPlayerInstance;
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+interface YTPlayerInstance {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  destroy: () => void;
+}
+
+interface PlayerContextData {
+  musicaAtual: Musica | null;
+  letraAtual: LetraResposta | null;
+  carregandoLetra: boolean;
+  tocando: boolean;
+  tempoAtual: number;
+  duracaoSegundos: number;
+  indiceVersoAtivo: number;
+  mostrarTraducao: boolean;
+  carregandoTraducao: boolean;
+  selecionarMusica: (musica: Musica, iniciarAutomatico?: boolean) => Promise<void>;
+  alternarPlayPause: () => void;
+  irParaTempo: (segundos: number) => void;
+  versoAnterior: () => void;
+  proximoVerso: () => void;
+  alternarTraducao: () => Promise<'ja-em-portugues' | 'ok' | 'erro'>;
+}
+
+const PlayerContext = createContext<PlayerContextData | null>(null);
+
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  const [musicaAtual, setMusicaAtual] = useState<Musica | null>(null);
+  const [letraAtual, setLetraAtual] = useState<LetraResposta | null>(null);
+  const [carregandoLetra, setCarregandoLetra] = useState(false);
+  const [tocando, setTocando] = useState(false);
+  const [tempoAtual, setTempoAtual] = useState(0);
+  const [mostrarTraducao, setMostrarTraducao] = useState(false);
+  const [carregandoTraducao, setCarregandoTraducao] = useState(false);
+
+  const playerRef = useRef<YTPlayerInstance | null>(null);
+  const autoPlayRef = useRef(false);
+
+  // Carrega o script da YouTube IFrame API uma única vez
+  useEffect(() => {
+    if (!window.YT && !document.getElementById('yt-iframe-script')) {
+      const tag = document.createElement('script');
+      tag.id = 'yt-iframe-script';
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.body.appendChild(tag);
+    }
+  }, []);
+
+  // Recria o player oculto sempre que mudar o youtubeVideoId
+  useEffect(() => {
+    const videoId = letraAtual?.youtubeVideoId;
+    if (!videoId) return;
+
+    const montarPlayer = () => {
+      if (playerRef.current) {
+        try {
+          playerRef.current.destroy();
+        } catch {
+          // ignora caso já tenha sido destruído
+        }
+        playerRef.current = null;
+      }
+
+      if (!window.YT?.Player) return;
+
+      playerRef.current = new window.YT.Player('yt-hidden-player', {
+        height: '1',
+        width: '1',
+        videoId,
+        playerVars: { autoplay: autoPlayRef.current ? 1 : 0, controls: 0 },
+        events: {
+          onReady: (e) => {
+            if (autoPlayRef.current) {
+              e.target.playVideo();
+            }
+          },
+          onStateChange: (e) => {
+            // 1 = PLAYING, 2 = PAUSED, 0 = ENDED
+            setTocando(e.data === 1);
+            if (e.data === 0) setTempoAtual(0);
+          },
+        },
+      });
+    };
+
+    if (window.YT?.Player) {
+      montarPlayer();
+    } else {
+      window.onYouTubeIframeAPIReady = montarPlayer;
+    }
+  }, [letraAtual?.youtubeVideoId]);
+
+  // Atualiza tempoAtual periodicamente enquanto a música está tocando
+  useEffect(() => {
+    if (!tocando) return;
+
+    const intervalo = window.setInterval(() => {
+      if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
+        setTempoAtual(playerRef.current.getCurrentTime());
+      }
+    }, 150);
+
+    return () => window.clearInterval(intervalo);
+  }, [tocando]);
+
+  const duracaoSegundos = useMemo(() => {
+    if (!musicaAtual) return 0;
+    return Math.max(1, Math.round(musicaAtual.duracaoMs / 1000));
+  }, [musicaAtual]);
+
+  const indiceVersoAtivo = useMemo(() => {
+    const linhas = letraAtual?.linhasSincronizadas ?? [];
+    let ativo = -1;
+    for (let i = 0; i < linhas.length; i++) {
+      if (tempoAtual >= linhas[i].tempoSegundos) {
+        ativo = i;
+      } else {
+        break;
+      }
+    }
+    return ativo;
+  }, [letraAtual, tempoAtual]);
+
+  const alternarPlayPause = useCallback(() => {
+    if (!playerRef.current) return;
+    if (tocando) {
+      playerRef.current.pauseVideo();
+    } else {
+      playerRef.current.playVideo();
+    }
+  }, [tocando]);
+
+  const selecionarMusica = useCallback(
+    async (musica: Musica, iniciarAutomatico = false) => {
+      // Se já é a música carregada e o usuário clicou em Play, só alterna Play/Pause
+      if (musicaAtual?.id === musica.id && letraAtual) {
+        if (iniciarAutomatico) alternarPlayPause();
+        return;
+      }
+
+      autoPlayRef.current = iniciarAutomatico;
+      setMusicaAtual(musica);
+      setLetraAtual(null);
+      setMostrarTraducao(false);
+      setTocando(false);
+      setTempoAtual(0);
+      setCarregandoLetra(true);
+
+      try {
+        const dados = await musicaService.obterLetra(musica.id);
+        setLetraAtual(dados);
+      } catch {
+        setLetraAtual(null);
+      } finally {
+        setCarregandoLetra(false);
+      }
+    },
+    [musicaAtual?.id, letraAtual, alternarPlayPause]
+  );
+
+  const irParaTempo = useCallback(
+    (segundos: number) => {
+      const alvo = Math.max(0, Math.min(duracaoSegundos, segundos));
+      setTempoAtual(alvo);
+      if (playerRef.current && typeof playerRef.current.seekTo === 'function') {
+        playerRef.current.seekTo(alvo, true);
+      }
+    },
+    [duracaoSegundos]
+  );
+
+  const versoAnterior = useCallback(() => {
+    const linhas = letraAtual?.linhasSincronizadas ?? [];
+    if (!linhas.length) {
+      irParaTempo(Math.max(0, tempoAtual - 10));
+      return;
+    }
+    const alvo = Math.max(0, indiceVersoAtivo - 1);
+    irParaTempo(linhas[alvo].tempoSegundos);
+  }, [letraAtual, indiceVersoAtivo, tempoAtual, irParaTempo]);
+
+  const proximoVerso = useCallback(() => {
+    const linhas = letraAtual?.linhasSincronizadas ?? [];
+    if (!linhas.length) {
+      irParaTempo(Math.min(duracaoSegundos, tempoAtual + 10));
+      return;
+    }
+    const alvo = Math.min(linhas.length - 1, indiceVersoAtivo + 1);
+    irParaTempo(linhas[alvo].tempoSegundos);
+  }, [letraAtual, indiceVersoAtivo, tempoAtual, duracaoSegundos, irParaTempo]);
+
+  const alternarTraducao = useCallback(async (): Promise<'ja-em-portugues' | 'ok' | 'erro'> => {
+    if (!letraAtual) return 'erro';
+
+    if (mostrarTraducao) {
+      setMostrarTraducao(false);
+      return 'ok';
+    }
+
+    if (letraAtual.traducaoPortugues) {
+      setMostrarTraducao(true);
+      return 'ok';
+    }
+
+    setCarregandoTraducao(true);
+    try {
+      const traducao = await musicaService.obterTraducao(letraAtual.musicaId);
+      if (!traducao) return 'ja-em-portugues';
+      setLetraAtual((prev) => (prev ? { ...prev, traducaoPortugues: traducao } : null));
+      setMostrarTraducao(true);
+      return 'ok';
+    } catch {
+      return 'erro';
+    } finally {
+      setCarregandoTraducao(false);
+    }
+  }, [letraAtual, mostrarTraducao]);
+
+  return (
+    <PlayerContext.Provider
+      value={{
+        musicaAtual,
+        letraAtual,
+        carregandoLetra,
+        tocando,
+        tempoAtual,
+        duracaoSegundos,
+        indiceVersoAtivo,
+        mostrarTraducao,
+        carregandoTraducao,
+        selecionarMusica,
+        alternarPlayPause,
+        irParaTempo,
+        versoAnterior,
+        proximoVerso,
+        alternarTraducao,
+      }}
+    >
+      {children}
+
+      {/* Container oculto do YouTube IFrame Player */}
+      <div
+        aria-hidden="true"
+        style={{ position: 'fixed', width: 1, height: 1, opacity: 0, pointerEvents: 'none', bottom: 0, left: 0 }}
+      >
+        <div id="yt-hidden-player" />
+      </div>
+    </PlayerContext.Provider>
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function usePlayer(): PlayerContextData {
+  const ctx = useContext(PlayerContext);
+  if (!ctx) throw new Error('usePlayer deve ser usado dentro de <PlayerProvider>.');
+  return ctx;
+}
