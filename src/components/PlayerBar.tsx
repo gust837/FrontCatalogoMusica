@@ -112,7 +112,7 @@ export function PlayerBar({ onAbrirLetra, onNotificar, onPedirLogin}: PlayearBar
                             const cabeca =  barrasTocadas > 0 && i === barrasTocadas - 1;
 
                             return (
-                                <span key={i} className={`wave-bar ${tocada ? 'is-played' : ''} ${cabeca ? 'is-head' : ''}`} style={{'--bar-h': `${h}`} as CSSProperties}/>
+                                <span key={i} className={`wave-bar ${tocada ? 'is-played' : ''} ${cabeca ? 'is-head' : ''}`} style={{'--bar-h': `${h}%`} as CSSProperties}/>
                             );
                         })}
                     </div>
