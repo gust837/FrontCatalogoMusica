@@ -1,0 +1,232 @@
+.catalogo-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.catalogo-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.catalogo-subtitulo {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.catalogo-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.catalogo-select {
+  width: auto;
+  min-height: 38px;
+}
+
+/* Grade principal: lista à esquerda + ficha técnica/letra à direita */
+.catalogo-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.4fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .catalogo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.catalogo-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.catalogo-vazio {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.catalogo-item {
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: border-color var(--ease), background-color var(--ease);
+}
+
+.catalogo-item:hover {
+  border-color: var(--border-strong);
+}
+
+.catalogo-item.is-selecionada {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-soft);
+}
+
+.catalogo-item-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.catalogo-item-titulo {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+}
+
+.catalogo-item-artista {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* Painel de detalhes da música */
+.catalogo-detalhe {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.catalogo-detalhe-topo {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.catalogo-capa {
+  width: 120px;
+  height: 120px;
+  border-radius: 16px;
+  object-fit: cover;
+  flex: none;
+}
+
+.catalogo-detalhe-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.catalogo-detalhe-titulo {
+  font-size: 1.35rem;
+}
+
+.catalogo-detalhe-meta {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.catalogo-detalhe-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.catalogo-btn-acao {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Caixa de Curiosidades & História */
+.catalogo-curiosidade {
+  background-color: var(--bg-inset);
+  border-radius: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+}
+
+.catalogo-curiosidade-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-primary);
+  margin-bottom: 4px;
+}
+
+.catalogo-curiosidade-texto {
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+/* Seção da Letra */
+.catalogo-letra-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.catalogo-letra-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.catalogo-letra-titulo {
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.catalogo-btn-traduzir {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+}
+
+.catalogo-letra-aviso {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.catalogo-letra-texto {
+  white-space: pre-line;
+  line-height: 1.85;
+  font-size: 0.95rem;
+}
+
+.catalogo-letra-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.catalogo-verso-btn {
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.catalogo-verso-btn:hover {
+  background-color: var(--bg-inset);
+  color: var(--text-main);
+}
+
+.catalogo-verso-btn.is-active {
+  font-weight: 700;
+  color: var(--accent-primary);
+  background-color: var(--accent-soft);
+}
+
+.catalogo-verso-tempo {
+  margin-right: 10px;
+}
