@@ -1,249 +1,195 @@
-import { useEffect, useRef, useState } from 'react';
-import { api } from './services/api';
-import type { LetraResposta, Musica, PaginacaoMusicas } from './types/musica';
+import { useEffect, useState } from 'react';
+import { Header } from './components/Header';
+import './components/PaginaBase.css';
+import { PlayerBar } from './components/PlayerBar';
+import { Sidebar } from './components/Sidebar';
+import { Toast } from './components/Toast';
+import { useAuth } from './contexts/AuthContext';
+import { ArtistasPage } from './pages/Artistas/Artistas';
+import { HomePage } from './pages/Home/Home';
+import { generoService } from './services/generoService';
+import { musicaService } from './services/musicaService';
+import type { Genero, Musica } from './types/musica';
+import type { PaginaId } from './types/navegacao';
 
 export function App() {
+  const { usuario, ehAdmin, logout } = useAuth();
+
+  const [pagina, setPagina] = useState<PaginaId>('home');
+  const [menuMobileAberto, setMenuMobileAberto] = useState(false);
+
   const [musicas, setMusicas] = useState<Musica[]>([]);
-  const [musicaSelecionada, setMusicaSelecionada] = useState<Musica | null>(null);
-  const [letra, setLetra] = useState<LetraResposta | null>(null);
-  const [carregando, setCarregando] = useState(false);
-  const [carregandoTraducao, setCarregandoTraducao] = useState(false);
-  const [mostrarTraducao, setMostrarTraducao] = useState(false);
-  const [tocando, setTocando] = useState(false);
-  const [tempoAtual, setTempoAtual] = useState(0);
+  const [generos, setGeneros] = useState<Genero[]>([]);
 
-  const playerRef = useRef<any>(null);
+  const [buscaGlobal, setBuscaGlobal] = useState('');
+  const [somenteFavoritas, setSomenteFavoritas] = useState(false);
+  const [artistaFiltro, setArtistaFiltro] = useState<string | null>(null);
+  const [musicaAbertaId, setMusicaAbertaId] = useState<number | null>(null);
 
-  useEffect(() => {
-    api.get<PaginacaoMusicas>('/Musica').then((res) => {
-      setMusicas(res.data.itens);
-    });
+  const [toasts, setToasts] = useState<{ id: number; texto: string }[]>([]);
 
-    if (!window.YT) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      document.body.appendChild(tag);
-    }
-  }, []);
+  function notificar(texto: string) {
+    const id = Date.now() + Math.random();
+    setToasts((atual) => [...atual, { id, texto }]);
+    window.setTimeout(() => {
+      setToasts((atual) => atual.filter((t) => t.id !== id));
+    }, 3200);
+  }
 
-  useEffect(() => {
-    if (!letra?.youtubeVideoId) return;
-
-    const criarPlayer = () => {
-      if (!window.YT?.Player || !letra?.youtubeVideoId) return;
-      if (playerRef.current) {
-        playerRef.current.destroy();
-      }
-
-      playerRef.current = new window.YT.Player('yt-player', {
-        height: '200',
-        width: '360',
-        videoId: letra.youtubeVideoId,
-        playerVars: { autoplay: 0 },
-        events: {
-          onStateChange: (event: any) => {
-            setTocando(event.data === 1);
-          }
-        }
-      });
-    };
-
-    if (window.YT && window.YT.Player) {
-      criarPlayer();
-    } else {
-      window.onYouTubeIframeAPIReady = criarPlayer;
-    }
-  }, [letra?.youtubeVideoId]);
-
-  useEffect(() => {
-    const intervalo = setInterval(() => {
-      if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
-        setTempoAtual(playerRef.current.getCurrentTime());
-      }
-    }, 100);
-
-    return () => clearInterval(intervalo);
-  }, []);
-
-  async function selecionarMusica(musica: Musica) {
-    setMusicaSelecionada(musica);
-    setCarregando(true);
-    setMostrarTraducao(false);
-    setTocando(false);
-    setTempoAtual(0);
+  async function carregarDados() {
     try {
-      const res = await api.get<LetraResposta>(`/Musica/${musica.id}/letra`);
-      setLetra(res.data);
+      const [paginacao, listaGeneros] = await Promise.all([
+        musicaService.listar({ pagina: 1, tamanhoPagina: 100 }),
+        generoService.listar(),
+      ]);
+      setMusicas(paginacao.itens);
+      setGeneros(listaGeneros);
     } catch {
-      alert('Letra não encontrada para esta música.');
-      setLetra(null);
-    } finally {
-      setCarregando(false);
+      notificar('Não foi possível conectar à API em https://localhost:7071.');
     }
   }
 
-  function alternarPlayPause() {
-    if (!playerRef.current) return;
-    if (tocando) {
-      playerRef.current.pauseVideo();
+  useEffect(() => {
+    carregarDados();
+  }, []);
+
+  function navegar(destino: PaginaId) {
+    if ((destino === 'importar' || destino === 'gestao') && !ehAdmin) {
+      notificar('Acesso restrito a administradores.');
+      return;
+    }
+    if (destino === 'perfil' && !usuario) {
+      setPagina('login');
+      return;
+    }
+    if (destino !== 'catalogo') {
+      setSomenteFavoritas(false);
+    }
+    setPagina(destino);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function abrirMusicaNoCatalogo(musicaId: number) {
+    setMusicaAbertaId(musicaId);
+    setSomenteFavoritas(false);
+    setArtistaFiltro(null);
+    setPagina('catalogo');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function aoMudarBusca(valor: string) {
+    setBuscaGlobal(valor);
+    if (valor.trim() && pagina !== 'catalogo') {
+      setPagina('catalogo');
+    }
+  }
+
+  function aoAlternarFavoritasHeader() {
+    if (!usuario) {
+      notificar('Faça login para ver suas favoritas.');
+      setPagina('login');
+      return;
+    }
+    if (pagina === 'catalogo' && somenteFavoritas) {
+      setSomenteFavoritas(false);
     } else {
-      playerRef.current.playVideo();
+      setSomenteFavoritas(true);
+      setPagina('catalogo');
     }
   }
 
-  async function alternarTraducao() {
-    if (!letra) return;
-
-    if (mostrarTraducao) {
-      setMostrarTraducao(false);
-      return;
-    }
-
-    if (letra.traducaoPortugues) {
-      setMostrarTraducao(true);
-      return;
-    }
-
-    setCarregandoTraducao(true);
-    try {
-      const res = await api.get<{ traducaoPortugues: string | null }>(`/Musica/${letra.musicaId}/traducao`);
-      if (!res.data.traducaoPortugues) {
-        alert('Esta música já está 100% em português!');
-        return;
-      }
-      setLetra({ ...letra, traducaoPortugues: res.data.traducaoPortugues });
-      setMostrarTraducao(true);
-    } finally {
-      setCarregandoTraducao(false);
-    }
-  }
-
-  let indiceAtivo = -1;
-  if (letra) {
-    for (let i = 0; i < letra.linhasSincronizadas.length; i++) {
-      if (tempoAtual >= letra.linhasSincronizadas[i].tempoSegundos) {
-        indiceAtivo = i;
-      } else {
-        break;
-      }
-    }
+  if (pagina === 'login') {
+    return (
+      <>
+        <div className="surface-card" style={{ maxWidth: 420, margin: '80px auto', padding: 24 }}>
+          <h2 className="section-heading">Login</h2>
+          <p style={{ color: 'var(--text-muted)', margin: '8px 0 16px' }}>
+            Página de login aguardando o git pull do grupo.
+          </p>
+          <button type="button" className="btn-primary" style={{ padding: '8px 16px' }} onClick={() => setPagina('home')}>
+            Voltar para o Início
+          </button>
+        </div>
+        <Toast mensagens={toasts} />
+      </>
+    );
   }
 
   return (
-    <div style={{ padding: 24, fontFamily: 'sans-serif', maxWidth: 900, margin: '0 auto' }}>
-      <h1>Catálogo de Músicas</h1>
+    <div className="app-frame">
+      <Sidebar
+        paginaAtual={pagina}
+        abertaMobile={menuMobileAberto}
+        onFecharMobile={() => setMenuMobileAberto(false)}
+        onNavegar={navegar}
+        onSair={() => {
+          logout();
+          setSomenteFavoritas(false);
+          setPagina('home');
+          notificar('Você saiu da sua conta.');
+        }}
+      />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16, marginBottom: 32 }}>
-        {musicas.map((m) => (
-          <div
-            key={m.id}
-            onClick={() => selecionarMusica(m)}
-            style={{
-              border: musicaSelecionada?.id === m.id ? '2px solid #1db954' : '1px solid #333',
-              borderRadius: 12,
-              padding: 12,
-              cursor: 'pointer',
-              textAlign: 'left',
-              background: '#181818'
-            }}
-          >
-            <img
-              src={m.albumCapaUrl || 'https://placehold.co/300x300/222/fff?text=Sem+Capa'}
-              alt={m.titulo}
-              style={{ width: '100%', aspectRatio: '1/1', objectFit: 'cover', borderRadius: 8, marginBottom: 8 }}
+      <div className="main-stage">
+        <Header
+          buscaGlobal={buscaGlobal}
+          somenteFavoritasAtivo={pagina === 'catalogo' && somenteFavoritas}
+          onMudarBusca={aoMudarBusca}
+          onAbrirMenuMobile={() => setMenuMobileAberto(true)}
+          onNavegar={navegar}
+          onAlternarFavoritas={aoAlternarFavoritasHeader}
+        />
+
+        <main className="od-stack">
+          {pagina === 'home' && (
+            <HomePage
+              musicas={musicas}
+              generos={generos}
+              onAbrirMusica={abrirMusicaNoCatalogo}
+              onNotificar={notificar}
+              onPedirLogin={() => setPagina('login')}
             />
-            <h3 style={{ margin: '4px 0', fontSize: 16 }}>{m.titulo}</h3>
-            <p style={{ margin: 0, fontSize: 14, color: '#aaa' }}>{m.artistas.join(', ')}</p>
-            {m.albumTitulo && (
-              <p style={{ margin: '4px 0 0', fontSize: 12, color: '#777' }}>💿 {m.albumTitulo}</p>
-            )}
-          </div>
-        ))}
-      </div>
+          )}
 
-      {musicaSelecionada && (
-        <div style={{ display: 'flex', gap: 20, alignItems: 'center', background: '#181818', padding: 20, borderRadius: 12, marginBottom: 24, textAlign: 'left' }}>
-          <img
-            src={musicaSelecionada.albumCapaUrl || 'https://placehold.co/300x300/222/fff?text=Sem+Capa'}
-            alt={musicaSelecionada.titulo}
-            style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 8 }}
-          />
-          <div>
-            <h2 style={{ margin: '0 0 6px' }}>{musicaSelecionada.titulo}</h2>
-            <p style={{ margin: '0 0 6px', color: '#ccc' }}>
-              <strong>Artista:</strong> {musicaSelecionada.artistas.join(', ')}
-            </p>
-            {musicaSelecionada.albumTitulo && (
-              <p style={{ margin: '0 0 6px', color: '#ccc' }}>
-                <strong>Álbum:</strong> {musicaSelecionada.albumTitulo}{' '}
-                {musicaSelecionada.albumDataLancamento && `(${musicaSelecionada.albumDataLancamento.substring(0, 4)})`}
+          {pagina === 'artistas' && (
+            <ArtistasPage
+              musicas={musicas}
+              onSelecionarArtista={(nome) => {
+                setArtistaFiltro(nome);
+                setSomenteFavoritas(false);
+                setPagina('catalogo');
+              }}
+            />
+          )}
+
+          {pagina === 'catalogo' && (
+            <div className="surface-card" style={{ padding: 24 }}>
+              <h2 className="section-heading">Catálogo &amp; Letras</h2>
+              <p style={{ color: 'var(--text-muted)', marginTop: 8 }}>
+                Aguardando a página CatalogoPage do grupo.
+                {artistaFiltro && ` Filtro selecionado: ${artistaFiltro}.`}
+                {musicaAbertaId && ` Música aberta: #${musicaAbertaId}.`}
               </p>
-            )}
-            {musicaSelecionada.descricao && (
-              <p style={{ margin: '8px 0 0', color: '#aaa', fontStyle: 'italic' }}>
-                💡 <strong>Curiosidade / Sobre a faixa:</strong> {musicaSelecionada.descricao}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {carregando && <p>Carregando música e letra...</p>}
-
-      {letra && (
-        <div>
-          <h2>{letra.titulo} - {letra.artista}</h2>
-
-          <div id="yt-player" style={{ marginBottom: 16 }}></div>
-
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 16 }}>
-            <button
-              onClick={alternarPlayPause}
-              style={{ padding: '10px 20px', cursor: 'pointer', fontWeight: 'bold' }}
-            >
-              {tocando ? '⏸ Pausar Música' : '▶ Iniciar Música'}
-            </button>
-
-            <button
-              onClick={alternarTraducao}
-              disabled={carregandoTraducao}
-              style={{ padding: '10px 20px', cursor: 'pointer' }}
-            >
-              {carregandoTraducao
-                ? 'Traduzindo com Gemini...'
-                : mostrarTraducao
-                  ? 'Ver Letra Original Sincronizada'
-                  : 'Ver Tradução em Português'}
-            </button>
-          </div>
-
-          {mostrarTraducao ? (
-            <div style={{ whiteSpace: 'pre-line', lineHeight: 1.8, textAlign: 'left', padding: 16 }}>
-              {letra.traducaoPortugues}
-            </div>
-          ) : (
-            <div style={{ textAlign: 'left', padding: 16 }}>
-              {letra.linhasSincronizadas.map((linha, index) => {
-                const ativa = index === indiceAtivo;
-                return (
-                  <p
-                    key={index}
-                    style={{
-                      fontWeight: ativa ? 'bold' : 'normal',
-                      fontSize: ativa ? '20px' : '16px',
-                      color: ativa ? '#1db954' : '#888',
-                      transition: 'all 0.2s',
-                      margin: '8px 0'
-                    }}
-                  >
-                    {linha.texto}
-                  </p>
-                );
-              })}
             </div>
           )}
-        </div>
-      )}
+
+          {(pagina === 'perfil' || pagina === 'importar' || pagina === 'gestao') && (
+            <div className="surface-card" style={{ padding: 24 }}>
+              <p style={{ color: 'var(--text-muted)' }}>
+                Página "{pagina}" aguardando o git pull do grupo.
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <PlayerBar
+        onAbrirLetra={abrirMusicaNoCatalogo}
+        onNotificar={notificar}
+        onPedirLogin={() => setPagina('login')}
+      />
+
+      <Toast mensagens={toasts} />
     </div>
   );
 }
