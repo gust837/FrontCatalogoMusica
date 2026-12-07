@@ -6,12 +6,13 @@ import { generoService } from "../services/generoService";
 import type { Usuario } from "../types/usuario";
 import { formatarDuracaoMs } from "../utils/formatadores";
 import { Icon } from "../components/Icons";
+import "../styles/gestao.css";
 
-interface GestaoPagePros {
+interface GestaoPageProps {
     musicas: Musica[];
     generos: Genero[];
     onRecarregarTudo: () => Promise<void>;
-    onNotificar: (msg: string) => string;
+    onNotificar: (msg: string) => void;
 }
 
 type AbaGestao = 'musicas' | 'generos' | 'usuarios';
@@ -21,7 +22,7 @@ export function GestaoPage({
     generos,
     onRecarregarTudo,
     onNotificar,
-}: GestaoPagePros) {
+}: GestaoPageProps) {
     const [aba, setAba] = useState<AbaGestao>('musicas');
     const [usuarios, setUsuarios] = useState<Usuario[]>([]);
     const [novoGenero, setNovoGenero] = useState('');
@@ -73,14 +74,15 @@ export function GestaoPage({
         } catch {
             onNotificar('Erro ao atualizar usuário.');
         }
+    }
 
-        return (
-            <div className="gestao-page">
-                <div className="gestao-topo">
-                    <div>
-                        <h1 className="section-heading">Gestão do Acervo</h1>
-                        <p className="gestao-subtitulo">Administre músicas,gêneros e usuários cadasdtrados.</p>
-                    </div>
+    return (
+        <div className="gestao-page">
+            <div className="gestao-topo">
+                <div>
+                    <h1 className="section-heading">Gestão do Acervo</h1>
+                    <p className="gestao-subtitulo">Administre músicas, gêneros e usuários cadastrados.</p>
+                </div>
 
                     <div className="gestao-abas" role="tablist">
                         <button type="button" className="admin-tab-btn" role="tab" aria-selected={aba === 'musicas'} onClick={() => setAba('musicas')}>
@@ -134,7 +136,7 @@ export function GestaoPage({
                             <input type="text" className="text-input gestao-input-flex" placeholder="Nome do novo gênero (ex.: Jazz, Indie)..." value={novoGenero} onChange={(e) => setNovoGenero(e.target.value)} required />
                             <button type="submit" className="btn-primary">
                                 <Icon name="plus" size={15} />
-                                <span>Adiconar gênero</span>
+                                <span>Adicionar gênero</span>
                             </button>
                         </form>
 
@@ -194,5 +196,4 @@ export function GestaoPage({
                 )}
             </div>
         );
-    }
 }

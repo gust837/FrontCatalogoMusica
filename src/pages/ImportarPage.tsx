@@ -4,6 +4,7 @@ import { spotifyService } from "../services/spotifyService";
 import { musicaService } from "../services/musicaService";
 import { formatarDuracaoMs } from "../utils/formatadores";
 import type { SpotifyBuscaItem } from "../types/spotify";
+import "../styles/importar.css";
 
 interface ImportarPageProps{
     musicasExistentes: Musica[];
@@ -77,7 +78,7 @@ export function ImportarPage({
         <div className="importar-page">
             <div>
                 <h1 className="section-heading">Importar do Spotify</h1>
-                <p className="importar-subtitulo">Pesquise uma faixa ofical, escolha os gêneros e adicione a curiosidade/história dela.</p>
+                <p className="importar-subtitulo">Pesquise uma faixa oficial, escolha os gêneros e adicione a curiosidade/história dela.</p>
             </div>
 
             <form action="" className="surface-card importar-busca-card" onSubmit={aoBuscar}>
@@ -137,7 +138,7 @@ export function ImportarPage({
                             </div>
 
                             <div className="od-field">
-                                <label htmlFor="importarDescricao" className="field-label">
+                                <label htmlFor="importDescricao" className="field-label">
                                     História &amp; Curiosidades *
                                 </label>
                                 <textarea id="importDescricao" className="textarea-input" placeholder="Conte a história de gravação, curiosidades e qual faixa do álbum ela é..." value={descricao} onChange={(e) => setDescricao(e.target.value)} required/>

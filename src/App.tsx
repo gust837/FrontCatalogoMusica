@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Header } from './components/Header';
 import './components/PaginaBase.css';
 import { PlayerBar } from './components/PlayerBar';
@@ -6,7 +6,12 @@ import { Sidebar } from './components/Sidebar';
 import { Toast } from './components/Toast';
 import { useAuth } from './contexts/AuthContext';
 import { ArtistasPage } from './pages/Artistas/Artistas';
+import { CatalogoPage } from './pages/CatalogoPage';
+import { GestaoPage } from './pages/GestaoPage';
 import { HomePage } from './pages/Home/Home';
+import { ImportarPage } from './pages/ImportarPage';
+import { LoginPage } from './pages/LoginPage';
+import { PerfilPage } from './pages/PerfilPage';
 import { generoService } from './services/generoService';
 import { musicaService } from './services/musicaService';
 import type { Genero, Musica } from './types/musica';
@@ -28,15 +33,15 @@ export function App() {
 
   const [toasts, setToasts] = useState<{ id: number; texto: string }[]>([]);
 
-  function notificar(texto: string) {
+  const notificar = useCallback((texto: string) => {
     const id = Date.now() + Math.random();
     setToasts((atual) => [...atual, { id, texto }]);
     window.setTimeout(() => {
       setToasts((atual) => atual.filter((t) => t.id !== id));
     }, 3200);
-  }
+  }, []);
 
-  async function carregarDados() {
+  const carregarDados = useCallback(async () => {
     try {
       const [paginacao, listaGeneros] = await Promise.all([
         musicaService.listar({ pagina: 1, tamanhoPagina: 100 }),
@@ -47,11 +52,33 @@ export function App() {
     } catch {
       notificar('Não foi possível conectar à API em https://localhost:7071.');
     }
-  }
+  }, [notificar]);
 
   useEffect(() => {
-    carregarDados();
-  }, []);
+    let cancelado = false;
+
+    async function inicializar() {
+      try {
+        const [paginacao, listaGeneros] = await Promise.all([
+          musicaService.listar({ pagina: 1, tamanhoPagina: 100 }),
+          generoService.listar(),
+        ]);
+        if (!cancelado) {
+          setMusicas(paginacao.itens);
+          setGeneros(listaGeneros);
+        }
+      } catch {
+        if (!cancelado) {
+          notificar('Não foi possível conectar à API em https://localhost:7071.');
+        }
+      }
+    }
+
+    inicializar();
+    return () => {
+      cancelado = true;
+    };
+  }, [notificar]);
 
   function navegar(destino: PaginaId) {
     if ((destino === 'importar' || destino === 'gestao') && !ehAdmin) {
@@ -101,15 +128,13 @@ export function App() {
   if (pagina === 'login') {
     return (
       <>
-        <div className="surface-card" style={{ maxWidth: 420, margin: '80px auto', padding: 24 }}>
-          <h2 className="section-heading">Login</h2>
-          <p style={{ color: 'var(--text-muted)', margin: '8px 0 16px' }}>
-            Página de login aguardando o git pull do grupo.
-          </p>
-          <button type="button" className="btn-primary" style={{ padding: '8px 16px' }} onClick={() => setPagina('home')}>
-            Voltar para o Início
-          </button>
-        </div>
+        <LoginPage
+          onLoginSucesso={() => {
+            notificar('Login realizado com sucesso!');
+            setPagina('home');
+          }}
+          onVoltar={() => setPagina('home')}
+        />
         <Toast mensagens={toasts} />
       </>
     );
@@ -163,22 +188,42 @@ export function App() {
           )}
 
           {pagina === 'catalogo' && (
-            <div className="surface-card" style={{ padding: 24 }}>
-              <h2 className="section-heading">Catálogo &amp; Letras</h2>
-              <p style={{ color: 'var(--text-muted)', marginTop: 8 }}>
-                Aguardando a página CatalogoPage do grupo.
-                {artistaFiltro && ` Filtro selecionado: ${artistaFiltro}.`}
-                {musicaAbertaId && ` Música aberta: #${musicaAbertaId}.`}
-              </p>
-            </div>
+            <CatalogoPage
+              musicas={musicas}
+              generos={generos}
+              buscaGlobal={buscaGlobal}
+              somenteFavoritas={somenteFavoritas}
+              artistaFiltro={artistaFiltro}
+              musicaInicialId={musicaAbertaId}
+              onLimparArtistasFiltro={() => setArtistaFiltro(null)}
+              onNotificar={notificar}
+              onPedirLogin={() => setPagina('login')}
+            />
           )}
 
-          {(pagina === 'perfil' || pagina === 'importar' || pagina === 'gestao') && (
-            <div className="surface-card" style={{ padding: 24 }}>
-              <p style={{ color: 'var(--text-muted)' }}>
-                Página "{pagina}" aguardando o git pull do grupo.
-              </p>
-            </div>
+          {pagina === 'perfil' && (
+            <PerfilPage
+              onAbrirMusica={abrirMusicaNoCatalogo}
+              onNotificar={notificar}
+            />
+          )}
+
+          {pagina === 'importar' && (
+            <ImportarPage
+              musicasExistentes={musicas}
+              generos={generos}
+              onMusicaImportada={carregarDados}
+              onNotificar={notificar}
+            />
+          )}
+
+          {pagina === 'gestao' && (
+            <GestaoPage
+              musicas={musicas}
+              generos={generos}
+              onRecarregarTudo={carregarDados}
+              onNotificar={notificar}
+            />
           )}
         </main>
       </div>

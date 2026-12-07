@@ -83,3 +83,173 @@ html, body {
 
 button, input, select, textarea { font: inherit; color: inherit; background: none; border: none; }
 button { cursor: pointer; }
+
+/* COMPONENTES BASE COMPARTILHADOS (TEMA CLARO COBALTO) */
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.section-heading {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: background-color var(--ease), border-color var(--ease), transform var(--ease), opacity var(--ease);
+}
+
+.btn-primary {
+  background-color: var(--accent-primary);
+  color: var(--on-accent);
+  border: 1px solid transparent;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background-color: var(--accent-soft);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mini-arrow-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: border-color var(--ease), color var(--ease), background-color var(--ease);
+}
+
+.mini-arrow-btn:hover,
+.mini-arrow-btn[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background-color: var(--accent-soft);
+}
+
+.field-label {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.text-input,
+.textarea-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 0.92rem;
+  transition: border-color var(--ease), background-color var(--ease);
+}
+
+.textarea-input {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.text-input:focus,
+.textarea-input:focus {
+  border-color: var(--accent-primary);
+  background-color: var(--bg-surface);
+  outline: none;
+}
+
+.admin-tab-btn {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background-color var(--ease), color var(--ease), border-color var(--ease);
+}
+
+.admin-tab-btn[aria-selected="true"] {
+  background-color: var(--accent-primary);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+.genre-pill-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background-color var(--ease), color var(--ease), border-color var(--ease);
+}
+
+.genre-pill-btn:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.genre-pill-btn[aria-pressed="true"] {
+  background-color: var(--accent-primary);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+.genre-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: var(--secondary-soft);
+  color: var(--accent-secondary);
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
