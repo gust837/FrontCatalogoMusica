@@ -1,4 +1,4 @@
-export type Pagina = 
+export type PaginaId = 
 | 'home'
 | 'catalogo'
 | 'artistas'
