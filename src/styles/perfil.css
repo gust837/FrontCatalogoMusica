@@ -1,0 +1,190 @@
+.perfil-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.perfil-hero {
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.perfil-identidade {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.perfil-avatar-grande {
+  width: 78px;
+  height: 78px;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-primary);
+  border: 2px solid var(--border-strong);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: none;
+}
+
+.perfil-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.perfil-nome {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.perfil-email {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.perfil-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Lista de Favoritas */
+.perfil-favoritas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.perfil-favorita-item {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.perfil-favorita-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+
+.perfil-favorita-acoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Galeria de Avatares estilo Netflix / Prime Video */
+.perfil-avatares-bloco {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.perfil-upload-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.perfil-upload-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.perfil-upload-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.perfil-categoria-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.perfil-categoria-titulo {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.perfil-avatares-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+}
+
+.perfil-avatar-opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  background-color: var(--bg-inset);
+  transition: transform var(--ease), border-color var(--ease);
+}
+
+.perfil-avatar-opcao:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+.perfil-avatar-opcao.is-ativo {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-soft);
+}
+
+.perfil-avatar-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.perfil-avatar-nome {
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-main);
+}
+
+/* Formulário de edição de conta */
+.perfil-form-card {
+  padding: 22px;
+  max-width: 540px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.perfil-vazio {
+  padding: 28px;
+  text-align: center;
+  color: var(--text-muted);
+}

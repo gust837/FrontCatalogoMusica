@@ -1,0 +1,71 @@
+.gestao-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.gestao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.gestao-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gestao-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gestao-form-inline {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gestao-input-flex {
+  flex: 1 1 240px;
+}
+
+.gestao-tabela-wrap {
+  overflow-x: auto;
+}
+
+.gestao-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.gestao-tabela th,
+.gestao-tabela td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.gestao-tabela th {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.gestao-acoes-cell {
+  display: flex;
+  gap: 6px;
+}
+
+.gestao-subtitulo {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}

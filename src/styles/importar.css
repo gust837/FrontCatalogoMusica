@@ -1,0 +1,85 @@
+.importar-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.importar-subtitulo {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.importar-busca-card {
+  padding: 18px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.importar-busca-input {
+  flex: 1 1 260px;
+}
+
+.importar-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.2fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .importar-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.importar-resultados {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.importar-item {
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: border-color var(--ease), background-color var(--ease);
+}
+
+.importar-item:hover {
+  border-color: var(--border-strong);
+}
+
+.importar-item.is-selecionada {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-soft);
+}
+
+.importar-capa {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex: none;
+}
+
+.importar-form-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.importar-generos-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.importar-vazio {
+  padding: 26px;
+  text-align: center;
+  color: var(--text-muted);
+}
