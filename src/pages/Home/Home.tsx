@@ -3,326 +3,585 @@ import { Icon } from '../../components/Icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePlayer } from '../../contexts/PlayerContext';
 import type { Genero, Musica } from '../../types/musica';
-import { formatarDataAlbum } from '../../utils/formatadores';
-import './Home.css';
+import { formatarDataAlbum, formatarDuracaoMs } from '../../utils/formatadores';
+import '../../styles/artistas.css';
+import '../../styles/home.css';
 
 interface HomePageProps {
-    musicas: Musica[];
-    generos: Genero[];
-    onAbrirMusica: (musicaId: number) => void;
-    onNotificar: (msg: string) => void;
-    onPedirLogin: () => void;
+  musicas: Musica[];
+  generos: Genero[];
+  onAbrirMusica: (musicaId: number) => void;
+  onSelecionarArtista: (nomeArtista: string) => void;
+  onNotificar: (msg: string) => void;
+  onPedirLogin: () => void;
 }
 
+interface ArtistaPopular {
+  nome: string;
+  imagemUrl: string | null;
+  capaFallback: string | null;
+  contagem: number;
+}
+
+const CAPA_FALLBACK = 'https://placehold.co/600x600/E8EFF7/1D4ED8?text=Acervo';
+
 export function HomePage({
-    musicas,
-    generos,
-    onAbrirMusica,
-    onNotificar,
-    onPedirLogin,
+  musicas,
+  generos,
+  onAbrirMusica,
+  onSelecionarArtista,
+  onNotificar,
+  onPedirLogin,
 }: HomePageProps) {
-    const { ehFavorita, alternarFavorito } = useAuth();
-    const { musicaAtual, tocando, selecionarMusica } = usePlayer();
+  const { ehFavorita, alternarFavorito } = useAuth();
+  const { musicaAtual, tocando, selecionarMusica } = usePlayer();
 
-    const [generoAtivo, setGeneroAtivo] = useState<string>('Todos');
-    const [indiceCarrossel, setIndiceCarrossel] = useState<number>(0);
+  const [generoAtivo, setGeneroAtivo] = useState<string>('Todos');
+  const [indiceCarrossel, setIndiceCarrossel] = useState<number>(0);
+  const [offsetHistorias, setOffsetHistorias] = useState<number>(0);
 
-    const musicasFiltradas =
-        generoAtivo === 'Todos'
-            ? musicas
-            : musicas.filter((m) => m.generos.some((g) => g.nome === generoAtivo));
-    const total = musicasFiltradas.length;
-    const indiceSeguro = total > 0 ? ((indiceCarrossel % total) + total) % total : 0;
+  const musicasFiltradas =
+    generoAtivo === 'Todos'
+      ? musicas
+      : musicas.filter((m) => m.generos.some((g) => g.nome === generoAtivo));
 
-    function moverCarrossel(direcao: number) {
-        if (total === 0) return;
-        setIndiceCarrossel((atual) => (atual + direcao + total) % total);
+  const totalCarrossel = musicas.length;
+  const indiceSeguro =
+    totalCarrossel > 0
+      ? ((indiceCarrossel % totalCarrossel) + totalCarrossel) % totalCarrossel
+      : 0;
+
+  function moverCarrossel(direcao: number) {
+    if (totalCarrossel === 0) return;
+    setIndiceCarrossel((atual) => (atual + direcao + totalCarrossel) % totalCarrossel);
+  }
+
+  async function clicarFavorito(musica: Musica) {
+    try {
+      const res = await alternarFavorito(musica.id);
+      if (res === 'nao-logado') {
+        onNotificar('Faça login para salvar músicas favoritas.');
+        onPedirLogin();
+      } else if (res === 'adicionado') {
+        onNotificar(`"${musica.titulo}" adicionada às favoritas.`);
+      } else {
+        onNotificar(`"${musica.titulo}" removida das favoritas.`);
+      }
+    } catch {
+      onNotificar('Não foi possível atualizar seus favoritos agora.');
     }
+  }
 
-    async function clicarFavorito(musica: Musica) {
-        const res = await alternarFavorito(musica.id);
-        if (res === 'nao-logado') {
-            onNotificar('Faça login para salvar músicas favoritas.');
-            onPedirLogin();
-        } else if (res === 'adicionado') {
-            onNotificar(`"${musica.titulo}" adicionada às favoritas.`);
+  const offsetsVisiveis =
+    totalCarrossel >= 5
+      ? [-2, -1, 0, 1, 2]
+      : totalCarrossel >= 3
+        ? [-1, 0, 1]
+        : totalCarrossel > 0
+          ? [0]
+          : [];
+
+  const musicaCentral = totalCarrossel > 0 ? musicas[indiceSeguro] : null;
+  const sufixoGenero = generoAtivo !== 'Todos' ? ` · ${generoAtivo}` : '';
+
+  // 1. Obras populares (até 8 faixas)
+  const obrasPopulares = musicasFiltradas.slice(0, 8);
+
+  // 2. Artistas populares (usando foto real do artista quando disponível)
+  const mapaArtistas = new Map<string, ArtistaPopular>();
+  for (const m of musicasFiltradas) {
+    if (m.artistasDetalhes && m.artistasDetalhes.length > 0) {
+      for (const art of m.artistasDetalhes) {
+        const atual = mapaArtistas.get(art.nome);
+        if (!atual) {
+          mapaArtistas.set(art.nome, {
+            nome: art.nome,
+            imagemUrl: art.imagemUrl,
+            capaFallback: m.albumCapaUrl,
+            contagem: 1,
+          });
         } else {
-            onNotificar(`"${musica.titulo}" removida das favoritas.`);
+          atual.contagem += 1;
+          if (!atual.imagemUrl && art.imagemUrl) atual.imagemUrl = art.imagemUrl;
+          if (!atual.capaFallback && m.albumCapaUrl) atual.capaFallback = m.albumCapaUrl;
         }
+      }
+    } else {
+      for (const nomeArt of m.artistas) {
+        const atual = mapaArtistas.get(nomeArt);
+        if (!atual) {
+          mapaArtistas.set(nomeArt, {
+            nome: nomeArt,
+            imagemUrl: null,
+            capaFallback: m.albumCapaUrl,
+            contagem: 1,
+          });
+        } else {
+          atual.contagem += 1;
+        }
+      }
     }
-    const offsetsVisiveis =
-        total >= 5 ? [-2, -1, 0, 1, 2] : total >= 3 ? [-1, 0, 1] : total > 0 ? [0] : [];
-    const musicaCentral = total > 0 ? musicasFiltradas[indiceSeguro] : null;
+  }
+  const artistasPopulares = Array.from(mapaArtistas.values())
+    .sort((a, b) => b.contagem - a.contagem || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .slice(0, 12);
 
-    return (
-        <div className="od-stack" style={{ '--od-gap': '28px' } as CSSProperties}>
-            {/* CARROSSEL DE CURIOSIDADES */}
-            <section className="coverflow-section" aria-label="Curiosidades em destaque">
-                <div className="od-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                    <div>
-                        <h1 className="section-heading">Histórias &amp; Curiosidades do Acervo</h1>
-                        <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-                            Descubra os bastidores, gravações e detalhes por trás de cada faixa.
-                        </p>
-                    </div>
-                </div>
+  // 3. Adicionados recentemente (últimos 4 por ID desc)
+  const recentes = [...musicasFiltradas].sort((a, b) => b.id - a.id).slice(0, 4);
 
-                {total === 0 ? (
-                    <div className="surface-card" style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
-                        Nenhuma música encontrada neste gênero.
-                    </div>
-                ) : (
-                    <>
-                        <div className="coverflow-stage">
-                            {total > 1 && (
-                                <button
-                                    type="button"
-                                    className="cf-nav-arrow prev"
-                                    aria-label="Curiosidade anterior"
-                                    onClick={() => moverCarrossel(-1)}
-                                >
-                                    <Icon name="chevron-left" size={18} />
-                                </button>
-                            )}
+  // 4. Histórias & Bastidores (4 por vez, rotacionáveis)
+  const poolHistorias = musicasFiltradas;
+  const qtdHistorias = Math.min(4, poolHistorias.length);
+  const inicioHistorias = poolHistorias.length > 0 ? offsetHistorias % poolHistorias.length : 0;
+  const historiasVisiveis: Musica[] = [];
+  for (let i = 0; i < qtdHistorias; i++) {
+    historiasVisiveis.push(poolHistorias[(inicioHistorias + i) % poolHistorias.length]);
+  }
 
-                            <div className="coverflow-track">
-                                {offsetsVisiveis.map((off) => {
-                                    const idx = (indiceSeguro + off + total) % total;
-                                    const m = musicasFiltradas[idx];
-                                    const central = off === 0;
-
-                                    return (
-                                        <div
-                                            key={`${m.id}-${off}`}
-                                            className="cf-card"
-                                            data-offset={off}
-                                            role="button"
-                                            tabIndex={central ? 0 : -1}
-                                            onClick={() => (central ? onAbrirMusica(m.id) : setIndiceCarrossel(idx))}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter' || e.key === ' ') {
-                                                    e.preventDefault();
-                                                    if (central) onAbrirMusica(m.id);
-                                                    else setIndiceCarrossel(idx);
-                                                }
-                                            }}
-                                        >
-                                            <div className="cf-card-media">
-                                                <img
-                                                    className="od-media od-media-cover"
-                                                    src={m.albumCapaUrl || 'https://placehold.co/600x600/E8EFF7/1D4ED8?text=Acervo'}
-                                                    alt={`Capa de ${m.albumTitulo ?? m.titulo}`}
-                                                />
-                                                <div className="cf-card-scrim">
-                                                    <div className="od-stack od-fill" style={{ '--od-gap': '4px' } as CSSProperties}>
-                                                        <span
-                                                            style={{
-                                                                fontSize: '0.68rem',
-                                                                fontWeight: 700,
-                                                                letterSpacing: '0.06em',
-                                                                textTransform: 'uppercase',
-                                                                color: '#93C5FD',
-                                                            }}
-                                                        >
-                                                            Curiosidade · {formatarDataAlbum(m.albumDataLancamento, m.albumDataPrecisao)}
-                                                        </span>
-                                                        <strong className="cf-title od-truncate">{m.titulo}</strong>
-                                                        <span className="cf-artist od-truncate">{m.artistas.join(', ')}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-
-                            {total > 1 && (
-                                <button
-                                    type="button"
-                                    className="cf-nav-arrow next"
-                                    aria-label="Próxima curiosidade"
-                                    onClick={() => moverCarrossel(1)}
-                                >
-                                    <Icon name="chevron-right" size={18} />
-                                </button>
-                            )}
-                        </div>
-
-                        {/* PAINEL DE CURIOSIDADE DA FAIXA EM DESTAQUE NO CARROSSEL */}
-                        {musicaCentral && (
-                            <div
-                                className="surface-card"
-                                style={{
-                                    maxWidth: 760,
-                                    margin: '0 auto',
-                                    width: '100%',
-                                    padding: '18px 22px',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 10,
-                                }}
-                            >
-                                <div className="od-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                                    <div className="od-cluster">
-                                        {musicaCentral.generos.map((g) => (
-                                            <span key={g.id} className="genre-chip">
-                                                {g.nome}
-                                            </span>
-                                        ))}
-                                        {musicaCentral.albumTitulo && (
-                                            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                                                Álbum: <strong>{musicaCentral.albumTitulo}</strong>
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    <button
-                                        type='button'
-                                        className='mini-arrow-btn'
-                                        aria-label="Favoritar faixa em destaque"
-                                        aria-pressed={ehFavorita(musicaCentral.id)}
-                                        onClick={() => clicarFavorito(musicaCentral)}
-                                    >
-                                        <Icon
-                                            name={ehFavorita(musicaCentral.id) ? 'heart-fill' : 'heart'}
-                                            size={15}
-                                        />
-                                    </button>
-
-                                    <button
-                                        type='button'
-                                        className='btn-secondary'
-                                        style={{ minHeight: 36, padding: '6px 14px', fontSize: '0.82rem' }}
-                                        onClick={() => selecionarMusica(musicaCentral, true)}
-                                    >
-                                        <Icon
-                                            name={musicaAtual?.id === musicaCentral.id && tocando ? 'pause' : 'play'}
-                                            size={14}
-                                        />
-                                        <span>
-                                            {musicaAtual?.id === musicaCentral.id && tocando ? 'Pausar' : 'Ouvir'}
-                                        </span>
-                                    </button>
-
-                                    <button
-                                        type='button'
-                                        className='btn-primary'
-                                        style={{ minHeight: 36, padding: '6px 14px', fontSize: '0.82rem' }}
-                                        onClick={() => onAbrirMusica(musicaCentral.id)}
-                                    >
-                                        Ler ficha completa
-                                    </button>
-                                </div>
-
-                                <p style={{ color: 'var(--text-main)', fontSize: '0.96rem', lineHeight: 1.65 }}>
-                                    {musicaCentral.descricao || 'Clique em "Ler ficha completa" para explorar a ficha técnica e a letra desta faixa.'}
-                                </p>
-                            </div>
-                        )}
-                    </>
-                )}
-            </section>
-
-            {/* PÍLULAS DE GÊNERO */}
-            <section className="od-stack" style={{ '--od-gap': '14px' } as CSSProperties}>
-                <div className="od-cluster" role="group" aria-label="Filtrar por gênero">
-                    {['Todos', ...generos.map((g) => g.nome)].map((nome) => (
-                        <button
-                            key={nome}
-                            type="button"
-                            className="genre-pill-btn"
-                            aria-pressed={generoAtivo === nome}
-                            onClick={() => {
-                                setGeneroAtivo(nome);
-                                setIndiceCarrossel(0);
-                            }}
-                        >
-                            {nome}
-                        </button>
-                    ))}
-                </div>
-
-                {/* GRADE DE CARDS COM PRÉVIA DE CURIOSIDADE */}
-                <div
-                    className="od-grid"
-                    style={{
-                        '--od-cols': 3,
-                        '--od-gap': '16px',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                    } as CSSProperties}
+  return (
+    <div className="od-stack" style={{ '--od-gap': '28px' } as CSSProperties}>
+      {/* CARROSSEL EM PROFUNDIDADE (COVERFLOW — INDEPENDENTE DO FILTRO) */}
+      <section className="coverflow-section" aria-label="Destaques do acervo">
+        {totalCarrossel === 0 ? (
+          <div className="empty-state">
+            <p>Nenhuma música cadastrada no acervo ainda.</p>
+          </div>
+        ) : (
+          <>
+            <div className="coverflow-stage">
+              {totalCarrossel > 1 && (
+                <button
+                  type="button"
+                  className="cf-nav-arrow prev"
+                  aria-label="Obra anterior"
+                  onClick={() => moverCarrossel(-1)}
                 >
-                    {musicasFiltradas.map((m) => {
-                        const favorita = ehFavorita(m.id);
-                        const tocandoEsta = musicaAtual?.id === m.id && tocando;
+                  <Icon name="chevron-left" size={18} />
+                </button>
+              )}
 
-                        return (
-                            <article
-                                key={m.id}
-                                className="surface-card"
-                                style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}
-                            >
-                                <div
-                                    className="od-row"
-                                    style={{ '--od-gap': '12px', cursor: 'pointer' } as CSSProperties}
-                                    onClick={() => onAbrirMusica(m.id)}
-                                >
-                                    <img
-                                        src={m.albumCapaUrl || 'https://placehold.co/200x200/E8EFF7/1D4ED8?text=♪'}
-                                        alt={m.titulo}
-                                        style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover', flex: 'none' }}
-                                    />
-                                    <div className="od-field od-fill">
-                                        <strong className="od-truncate" style={{ fontFamily: 'var(--font-display)', fontSize: '0.96rem' }}>
-                                            {m.titulo}
-                                        </strong>
-                                        <span className="od-truncate" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                                            {m.artistas.join(', ')}
-                                        </span>
-                                        <span className="od-truncate" style={{ fontSize: '0.75rem', color: 'var(--accent-secondary)' }}>
-                                            {m.albumTitulo ?? 'Single'}
-                                        </span>
-                                    </div>
-                                </div>
+              <div className="coverflow-track">
+                {offsetsVisiveis.map((off) => {
+                  const idx = (indiceSeguro + off + totalCarrossel) % totalCarrossel;
+                  const m = musicas[idx];
+                  const central = off === 0;
+                  const tocandoEsta = musicaAtual?.id === m.id && tocando;
 
-                                <p className="od-clamp-2" style={{ fontSize: '0.86rem', color: 'var(--text-muted)', flex: 1 }}>
-                                    {m.descricao || 'Explore a ficha técnica, curiosidades e letra sincronizada.'}
-                                </p>
+                  return (
+                    <div
+                      key={`${m.id}-${off}`}
+                      className="cf-card"
+                      data-offset={off}
+                      role="button"
+                      tabIndex={central ? 0 : -1}
+                      aria-label={`${m.titulo} — ${m.artistas.join(', ')}`}
+                      onClick={() => (central ? onAbrirMusica(m.id) : setIndiceCarrossel(idx))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          if (central) onAbrirMusica(m.id);
+                          else setIndiceCarrossel(idx);
+                        }
+                      }}
+                    >
+                      <div className="cf-card-media">
+                        <img
+                          className="od-media od-media-cover"
+                          src={m.albumCapaUrl || CAPA_FALLBACK}
+                          alt={`Capa de ${m.albumTitulo ?? m.titulo}`}
+                        />
+                        <div className="cf-card-scrim">
+                          <div className="od-field od-fill">
+                            <span className="cf-title od-truncate">{m.titulo}</span>
+                            <span className="cf-artist od-truncate">{m.artistas.join(', ')}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="cf-play-badge"
+                            aria-label={`${tocandoEsta ? 'Pausar' : 'Ouvir'} ${m.titulo}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selecionarMusica(m, true);
+                            }}
+                          >
+                            <Icon name={tocandoEsta ? 'pause' : 'play'} size={18} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
-                                <div className="od-row" style={{ justifyContent: 'space-between' }}>
-                                    <button
-                                        type="button"
-                                        className="btn-secondary"
-                                        style={{ minHeight: 34, padding: '4px 12px', fontSize: '0.78rem' }}
-                                        onClick={() => onAbrirMusica(m.id)}
-                                    >
-                                        Ver curiosidade
-                                    </button>
+              {totalCarrossel > 1 && (
+                <button
+                  type="button"
+                  className="cf-nav-arrow next"
+                  aria-label="Próxima obra"
+                  onClick={() => moverCarrossel(1)}
+                >
+                  <Icon name="chevron-right" size={18} />
+                </button>
+              )}
+            </div>
 
-                                    <div className="od-row" style={{ '--od-gap': '6px' } as CSSProperties}>
-                                        <button
-                                            type="button"
-                                            className="mini-arrow-btn"
-                                            aria-label="Favoritar"
-                                            aria-pressed={favorita}
-                                            onClick={() => clicarFavorito(m)}
-                                        >
-                                            <Icon name={favorita ? 'heart-fill' : 'heart'} size={15} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="mini-arrow-btn"
-                                            aria-label={tocandoEsta ? 'Pausar' : 'Ouvir'}
-                                            onClick={() => selecionarMusica(m, true)}
-                                        >
-                                            <Icon name={tocandoEsta ? 'pause' : 'play'} size={14} />
-                                        </button>
-                                    </div>
-                                </div>
-                            </article>
-                        );
-                    })}
-                </div>
-            </section>
+            {musicaCentral && (
+              <div className="coverflow-caption-bar">
+                <p className="cf-caption-story">
+                  <strong>{musicaCentral.titulo}</strong>
+                  {musicaCentral.albumTitulo ? ` · ${musicaCentral.albumTitulo}` : ''} (
+                  {formatarDataAlbum(
+                    musicaCentral.albumDataLancamento,
+                    musicaCentral.albumDataPrecisao
+                  )}
+                  ) —{' '}
+                  {musicaCentral.descricao ||
+                    'Explore a ficha técnica, curiosidades e letra sincronizada.'}
+                </p>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onAbrirMusica(musicaCentral.id)}
+                >
+                  Abrir ficha &amp; letra
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* EXPLORAR POR GÊNERO */}
+      <section className="section-block" aria-label="Selecionar gênero">
+        <div className="section-bar">
+          <h2 className="section-heading">Explorar por gênero</h2>
         </div>
-    );
+        <div className="pill-strip" role="group" aria-label="Filtrar por gênero">
+          {['Todos', ...generos.map((g) => g.nome)].map((nome) => (
+            <button
+              key={nome}
+              type="button"
+              className="genre-pill-btn"
+              aria-pressed={generoAtivo === nome}
+              onClick={() => {
+                setGeneroAtivo(nome);
+                setOffsetHistorias(0);
+              }}
+            >
+              {nome}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {musicasFiltradas.length === 0 ? (
+        <section className="section-block home-section" aria-label="Sem resultados para o gênero">
+          <div className="empty-state">
+            <p>Nenhuma obra encontrada em {generoAtivo}.</p>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setGeneroAtivo('Todos')}
+            >
+              Mostrar todos os gêneros
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
+          {/* 1. OBRAS POPULARES */}
+          <section className="section-block home-section" aria-label="Obras populares">
+            <div className="section-bar">
+              <div className="section-title-group">
+                <h2 className="section-heading">Obras populares{sufixoGenero}</h2>
+                <p className="section-subtitle">
+                  As faixas mais consultadas para ficha técnica e letra sincronizada.
+                </p>
+              </div>
+            </div>
+
+            <div className="popular-rail">
+              {obrasPopulares.map((m) => {
+                const favorita = ehFavorita(m.id);
+                const tocandoEsta = musicaAtual?.id === m.id && tocando;
+
+                return (
+                  <article key={m.id} className="framed-song-card">
+                    <button
+                      type="button"
+                      className="framed-cover-btn"
+                      aria-label={`Abrir dossiê de ${m.titulo}`}
+                      onClick={() => onAbrirMusica(m.id)}
+                    >
+                      <img
+                        className="od-media od-media-cover"
+                        style={{ '--od-ratio': '1 / 1' } as CSSProperties}
+                        src={m.albumCapaUrl || CAPA_FALLBACK}
+                        alt={`Capa de ${m.albumTitulo ?? m.titulo}`}
+                        loading="lazy"
+                      />
+                    </button>
+
+                    <div className="framed-card-meta">
+                      <button
+                        type="button"
+                        className="framed-card-title od-truncate"
+                        onClick={() => onAbrirMusica(m.id)}
+                      >
+                        {m.titulo}
+                      </button>
+                      <span className="framed-card-artist od-truncate">
+                        {m.artistas.join(', ')}
+                      </span>
+                    </div>
+
+                    <div className="framed-card-foot">
+                      <span className="mono-tag">{formatarDuracaoMs(m.duracaoMs)}</span>
+                      <div className="od-row" style={{ '--od-gap': '8px' } as CSSProperties}>
+                        <button
+                          type="button"
+                          className="card-tiny-btn"
+                          aria-pressed={favorita}
+                          aria-label={`Favoritar ${m.titulo}`}
+                          onClick={() => clicarFavorito(m)}
+                        >
+                          <Icon name={favorita ? 'heart-fill' : 'heart'} size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="card-tiny-btn"
+                          aria-label={`${tocandoEsta ? 'Pausar' : 'Tocar'} ${m.titulo}`}
+                          onClick={() => selecionarMusica(m, true)}
+                        >
+                          <Icon name={tocandoEsta ? 'pause' : 'play'} size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 2. ARTISTAS POPULARES */}
+          <section className="section-block home-section" aria-label="Artistas populares">
+            <div className="section-bar">
+              <div className="section-title-group">
+                <h2 className="section-heading">Artistas populares{sufixoGenero}</h2>
+                <p className="section-subtitle">
+                  Clique em um artista para abrir suas obras no catálogo.
+                </p>
+              </div>
+            </div>
+
+            <div className="home-artists-grid">
+              {artistasPopulares.map((art) => {
+                const foto = art.imagemUrl || art.capaFallback || CAPA_FALLBACK;
+                return (
+                  <button
+                    key={art.nome}
+                    type="button"
+                    className="artist-card"
+                    onClick={() => onSelecionarArtista(art.nome)}
+                  >
+                    <span className="artist-thumb-wrap">
+                      <img className="od-media" src={foto} alt={art.nome} loading="lazy" />
+                    </span>
+                    <span className="artist-card-info">
+                      <strong className="artist-card-name od-truncate">{art.nome}</strong>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3. ADICIONADOS RECENTEMENTE */}
+          <section className="section-block home-section" aria-label="Adicionados recentemente">
+            <div className="section-bar">
+              <div className="section-title-group">
+                <h2 className="section-heading">Adicionados recentemente{sufixoGenero}</h2>
+                <p className="section-subtitle">
+                  Últimas obras cadastradas ou importadas para o acervo.
+                </p>
+              </div>
+            </div>
+
+            <div className="recent-grid">
+              {recentes.map((m) => {
+                const favorita = ehFavorita(m.id);
+                const tocandoEsta = musicaAtual?.id === m.id && tocando;
+
+                return (
+                  <article key={m.id} className="recent-song-card">
+                    <button
+                      type="button"
+                      className="recent-cover-btn"
+                      aria-label={`Abrir dossiê de ${m.titulo}`}
+                      onClick={() => onAbrirMusica(m.id)}
+                    >
+                      <img
+                        className="od-media od-media-cover"
+                        src={m.albumCapaUrl || CAPA_FALLBACK}
+                        alt={`Capa de ${m.albumTitulo ?? m.titulo}`}
+                        loading="lazy"
+                      />
+                    </button>
+
+                    <div className="recent-info od-fill">
+                      <button
+                        type="button"
+                        className="recent-title od-truncate"
+                        onClick={() => onAbrirMusica(m.id)}
+                      >
+                        {m.titulo}
+                      </button>
+                      <span className="recent-sub od-truncate">
+                        {m.artistas.join(', ')}
+                        {m.albumTitulo ? ` · ${m.albumTitulo}` : ''}
+                      </span>
+                      <div className="recent-meta-row">
+                        <span className="recent-date-badge">
+                          {formatarDataAlbum(m.albumDataLancamento, m.albumDataPrecisao)}
+                        </span>
+                        <span className="mono-tag">{formatarDuracaoMs(m.duracaoMs)}</span>
+                      </div>
+                    </div>
+
+                    <div className="recent-actions">
+                      <button
+                        type="button"
+                        className="card-tiny-btn"
+                        aria-pressed={favorita}
+                        aria-label={`Favoritar ${m.titulo}`}
+                        onClick={() => clicarFavorito(m)}
+                      >
+                        <Icon name={favorita ? 'heart-fill' : 'heart'} size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="card-tiny-btn"
+                        aria-label={`${tocandoEsta ? 'Pausar' : 'Tocar'} ${m.titulo}`}
+                        onClick={() => selecionarMusica(m, true)}
+                      >
+                        <Icon name={tocandoEsta ? 'pause' : 'play'} size={14} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 4. HISTÓRIAS & BASTIDORES */}
+          <section className="section-block home-section" aria-label="Histórias e bastidores">
+            <div className="section-bar">
+              <div className="section-title-group">
+                <h2 className="section-heading">Histórias &amp; Bastidores{sufixoGenero}</h2>
+                <p className="section-subtitle">
+                  Curiosidades de estúdio e contexto de composição vinculadas a cada faixa.
+                </p>
+              </div>
+              {poolHistorias.length > 4 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ minHeight: 36, padding: '6px 14px', fontSize: '0.8rem' }}
+                  onClick={() => setOffsetHistorias((atual) => atual + 4)}
+                >
+                  <span>Outras curiosidades</span>
+                </button>
+              )}
+            </div>
+
+            <div className="stories-grid">
+              {historiasVisiveis.map((m) => {
+                const favorita = ehFavorita(m.id);
+                const tocandoEsta = musicaAtual?.id === m.id && tocando;
+
+                return (
+                  <article key={m.id} className="story-card">
+                    <div className="story-song-head">
+                      <button
+                        type="button"
+                        className="story-cover-btn"
+                        aria-label={`Abrir dossiê de ${m.titulo}`}
+                        onClick={() => onAbrirMusica(m.id)}
+                      >
+                        <img
+                          className="od-media od-media-cover"
+                          src={m.albumCapaUrl || CAPA_FALLBACK}
+                          alt={`Capa de ${m.albumTitulo ?? m.titulo}`}
+                          loading="lazy"
+                        />
+                      </button>
+
+                      <div className="story-song-identity od-fill">
+                        <button
+                          type="button"
+                          className="story-song-title od-truncate"
+                          onClick={() => onAbrirMusica(m.id)}
+                        >
+                          {m.titulo}
+                        </button>
+                        <span className="story-song-sub od-truncate">
+                          {m.artistas.join(', ')}
+                          {m.albumTitulo ? ` · ${m.albumTitulo}` : ''}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="card-tiny-btn"
+                        aria-label={`${tocandoEsta ? 'Pausar' : 'Ouvir'} ${m.titulo}`}
+                        onClick={() => selecionarMusica(m, true)}
+                      >
+                        <Icon name={tocandoEsta ? 'pause' : 'play'} size={14} />
+                      </button>
+                    </div>
+
+                    <div className="story-card-body">
+                      <div className="story-meta-row">
+                        <span className="story-tag-pill">
+                          {m.generos[0]?.nome ?? 'Acervo'}
+                        </span>
+                        <span className="mono-tag">
+                          {formatarDataAlbum(m.albumDataLancamento, m.albumDataPrecisao)}
+                        </span>
+                      </div>
+                      <p className="story-excerpt od-clamp-3">
+                        {m.descricao ||
+                          'Explore a ficha técnica, curiosidades de gravação e letra sincronizada desta faixa.'}
+                      </p>
+                    </div>
+
+                    <div className="story-card-foot">
+                      <button
+                        type="button"
+                        className="story-read-btn"
+                        onClick={() => onAbrirMusica(m.id)}
+                      >
+                        <span>Abrir ficha e letra</span>
+                        <Icon name="chevron-right" size={14} />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="card-tiny-btn"
+                        aria-pressed={favorita}
+                        aria-label={`Favoritar ${m.titulo}`}
+                        onClick={() => clicarFavorito(m)}
+                      >
+                        <Icon name={favorita ? 'heart-fill' : 'heart'} size={14} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
 }

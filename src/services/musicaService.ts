@@ -42,16 +42,16 @@ export const musicaService = {
      },
 
      async cadastrar(payload: MusicaFormPayload): Promise<Musica>{
-        const {data} = await api.post<Musica>('Musica', payload);
+        const {data} = await api.post<Musica>('/Musica', payload);
         return data;
      },
 
      async atualizar(id:number, payload: MusicaFormPayload): Promise<void>{
-        await api.put(`/Musica${id}`, payload);
+        await api.put(`/Musica/${id}`, payload);
      },
 
      async excluir(id:number): Promise<void>{
-        await api.delete(`/Musica${id}`);
+        await api.delete(`/Musica/${id}`);
      },
 
      async importarDoSpotify(payload: ImportarSpotifyPayload): Promise<Musica>{

@@ -253,3 +253,12 @@ button { cursor: pointer; }
   font-size: 0.72rem;
   font-weight: 600;
 }
+
+.row-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  object-fit: cover;
+  background-color: var(--bg-inset);
+}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { Genero, Musica } from "../types/musica";
 import { spotifyService } from "../services/spotifyService";
 import { musicaService } from "../services/musicaService";
@@ -27,6 +27,12 @@ export function ImportarPage({
     const [descricao, setDescricao] = useState('');
     const [idsGeneros, setIdsGeneros] = useState<number[]>([]);
     const [importando, setImportando] = useState(false);
+
+    useEffect(() => {
+        if (generos.length === 0) {
+            onMusicaImportada();
+        }
+    }, [generos.length, onMusicaImportada]);
 
     async function aoBuscar(e: FormEvent) {
         e.preventDefault();
@@ -130,11 +136,20 @@ export function ImportarPage({
 
                             <div className="od-field">
                                 <span className="field-label">Gênero *</span>
-                                <div className="importar-generos-lista">
-                                    {generos.map((g) => (
-                                        <button key={g.id} type="button" className="genre-pill-btn" aria-pressed={idsGeneros.includes(g.id)} onClick={() => alternarGenero(g.id)}>{g.nome}</button>
-                                    ))}
-                                </div>
+                                {generos.length === 0 ? (
+                                    <div className="importar-generos-lista">
+                                        <span className="importar-subtitulo">Nenhum gênero carregado.</span>
+                                        <button type="button" className="btn-secondary" style={{ minHeight: 32, padding: '4px 12px', fontSize: '0.8rem' }} onClick={() => onMusicaImportada()}>
+                                            Recarregar gêneros
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="importar-generos-lista">
+                                        {generos.map((g) => (
+                                            <button key={g.id} type="button" className="genre-pill-btn" aria-pressed={idsGeneros.includes(g.id)} onClick={() => alternarGenero(g.id)}>{g.nome}</button>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
 
                             <div className="od-field">

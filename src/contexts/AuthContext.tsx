@@ -69,8 +69,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(TOKEN_STORAGE_KEY, resposta.token);
     setUsuario(resposta.usuario);
 
-    const ids = await favoritoService.listarIds();
-    setFavoritosIds(ids);
+    try {
+      const ids = await favoritoService.listarIds();
+      setFavoritosIds(ids);
+    } catch {
+      setFavoritosIds([]);
+    }
   }, []);
 
   const logout = useCallback(() => {

@@ -1,105 +1,126 @@
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../contexts/AuthContext";
-import { useState } from "react";
-import type { PaginaId } from "../types/navegacao";
-import { Sidebar } from "./Sidebar";
-import { Header } from "./Header";
-import { PlayerBar } from "./PlayerBar";
-import { Toast } from "./Toast";
+import { useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { useCatalogo } from '../contexts/CatalogoContext';
+import type { PaginaId } from '../types/navegacao';
+import { Header } from './Header';
+import '../styles/paginaBase.css';
+import { PlayerBar } from './PlayerBar';
+import { Sidebar } from './Sidebar';
 
-import "./PaginaBase.css";
-
-export interface OutletContexto {
-    notificar: (texto: string) => void;
-    buscaGlobal: string;
-}
-
-const ROTAS: Record<PaginaId, string> = {
-    home: "/",
-    catalogo: "/catalogo",
-    artistas: "/artistas",
-    perfil: "/perfil",
-    importar: "/importar",
-    gestao: "/gestao",
-    login: "/login"
+const ROTAS_POR_PAGINA: Record<PaginaId, string> = {
+  home: '/',
+  catalogo: '/catalogo',
+  artistas: '/artistas',
+  perfil: '/perfil',
+  importar: '/importar',
+  gestao: '/gestao',
+  login: '/login',
 };
 
+function obterPaginaPeloCaminho(pathname: string): PaginaId {
+  if (pathname.startsWith('/catalogo')) return 'catalogo';
+  if (pathname.startsWith('/artistas')) return 'artistas';
+  if (pathname.startsWith('/perfil')) return 'perfil';
+  if (pathname.startsWith('/importar')) return 'importar';
+  if (pathname.startsWith('/gestao')) return 'gestao';
+  if (pathname.startsWith('/login')) return 'login';
+  return 'home';
+}
+
 export function PaginaBase() {
-    const navigate = useNavigate();
-    const location = useLocation();
-    const {logout} = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { usuario, ehAdmin, logout } = useAuth();
+  const {
+    buscaGlobal,
+    setBuscaGlobal,
+    somenteFavoritas,
+    setSomenteFavoritas,
+    setMusicaAbertaId,
+    notificar,
+    abrirMusicaNoCatalogo,
+  } = useCatalogo();
 
-    const [buscaGlobal, setBuscaGlobal] = useState("");
-    const [somenteFavoritas, setSomenteFavoritas] = useState(false);
-    const [menuMobileAberto, setMenuMobileAberto] = useState(false);
-    const [toasts, setToasts] = useState<{ id: number; texto: string }[]>([]);
+  const [menuMobileAberto, setMenuMobileAberto] = useState(false);
+  const paginaAtual = obterPaginaPeloCaminho(location.pathname);
 
-    const paginaAtual: PaginaId = (Object.keys(ROTAS) as PaginaId[]).find(
-        (id) => ROTAS[id] === location.pathname
-    ) ?? "home";
-
-    function navegar(pagina: PaginaId) {
-        navigate(ROTAS[pagina]);
+  function navegar(destino: PaginaId) {
+    if ((destino === 'importar' || destino === 'gestao') && !ehAdmin) {
+      notificar('Acesso restrito a administradores.');
+      return;
     }
-
-    function notificar(texto: string) {
-        const id = Date.now();
-        setToasts((atual) => [...atual, { id, texto }]);
-        setTimeout(() => {
-            setToasts((atual) => atual.filter((t) => t.id !== id));
-        }, 3200);
+    if (destino === 'perfil' && !usuario) {
+      navigate('/login', { state: { origem: '/perfil' } });
+      return;
     }
-
-    function abrirMusica(musicaId: number) {
-        navigate(`/catalogo/${musicaId}`);
+    if (destino === 'catalogo') {
+      setMusicaAbertaId(null);
+    } else {
+      setSomenteFavoritas(false);
     }
+    navigate(ROTAS_POR_PAGINA[destino]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
-    function mudarBusca(valor: string) {
-        setBuscaGlobal(valor);
-        if (valor.trim() && location.pathname !== "/catalogo") {
-            navigate("/catalogo");
-        }
+  function aoMudarBusca(valor: string) {
+    setBuscaGlobal(valor);
+    setMusicaAbertaId(null);
+    if (valor.trim() && paginaAtual !== 'catalogo') {
+      navigate('/catalogo');
     }
+  }
 
-    return (
-        <div className="app-frame">
-            <Sidebar
-                paginaAtual={paginaAtual}
-                abertaMobile={menuMobileAberto}
-                onFecharMobile={() => setMenuMobileAberto(false)}
-                onNavegar={navegar}
-                onSair={() => {
-                    logout();
-                    notificar("Você saiu da conta.");
-                    navegar("login");
-                }}
-            />
+  function aoAlternarFavoritasHeader() {
+    if (!usuario) {
+      notificar('Faça login para ver suas favoritas.');
+      navigate('/login', { state: { origem: '/catalogo' } });
+      return;
+    }
+    setMusicaAbertaId(null);
+    if (paginaAtual === 'catalogo' && somenteFavoritas) {
+      setSomenteFavoritas(false);
+    } else {
+      setSomenteFavoritas(true);
+      navigate('/catalogo');
+    }
+  }
 
-            <div className="main-stage">
-                <Header
-                    buscaGlobal={buscaGlobal}
-                    somenteFavoritasAtivo={somenteFavoritas}
-                    onMudarBusca={mudarBusca}
-                    onAbrirMenuMobile={() => setMenuMobileAberto(true)}
-                    onNavegar={navegar}
-                    onAlternarFavoritas={() => {
-                        setSomenteFavoritas((v) => !v);
-                        navegar("catalogo");
-                    }}
-                />
+  return (
+    <div className="app-frame">
+      <Sidebar
+        paginaAtual={paginaAtual}
+        abertaMobile={menuMobileAberto}
+        onFecharMobile={() => setMenuMobileAberto(false)}
+        onNavegar={navegar}
+        onSair={() => {
+          logout();
+          setSomenteFavoritas(false);
+          navigate('/');
+          notificar('Você saiu da sua conta.');
+        }}
+      />
 
-                <main className="od-stack">
-                    <Outlet context={{ notificar, buscaGlobal } satisfies OutletContexto} />
-                </main>
-            </div>
+      <div className="main-stage">
+        <Header
+          buscaGlobal={buscaGlobal}
+          somenteFavoritasAtivo={paginaAtual === 'catalogo' && somenteFavoritas}
+          onMudarBusca={aoMudarBusca}
+          onAbrirMenuMobile={() => setMenuMobileAberto(true)}
+          onNavegar={navegar}
+          onAlternarFavoritas={aoAlternarFavoritasHeader}
+        />
 
-            <PlayerBar
-                onAbrirLetra={abrirMusica}
-                onNotificar={notificar}
-                onPedirLogin={() => navegar("login")}
-            />
+        <main className="od-stack">
+          <Outlet />
+        </main>
+      </div>
 
-            <Toast mensagens={toasts} />
-        </div>
-    );
+      <PlayerBar
+        onAbrirLetra={abrirMusicaNoCatalogo}
+        onNotificar={notificar}
+        onPedirLogin={() => navigate('/login')}
+      />
+    </div>
+  );
 }

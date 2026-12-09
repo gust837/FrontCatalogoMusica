@@ -41,7 +41,7 @@ export function Icon({name, size = 16}: IconProps){
         stroke: 'currentColor',
         strokeWidth: 2,
         strokeLinecap: 'round' as const,
-        strokeLineJoin: 'round' as const,
+        strokeLinejoin: 'round' as const,
         'aria-hidden': true,
     };
 

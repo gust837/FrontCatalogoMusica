@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import type { PaginaId } from "../types/navegacao";
 import { resolverFotoUrl } from "../services/api";
@@ -25,22 +25,67 @@ export function Header({
     const { usuario } = useAuth();
     const [buscaFlutuanteAberta, setBuscaFlutuanteAberta] = useState(false);
 
+    const globalInputRef = useRef<HTMLInputElement | null>(null);
+    const floatingInputRef = useRef<HTMLInputElement | null>(null);
+    const floatingDockRef = useRef<HTMLDivElement | null>(null);
+
     const fotoPerfil = resolverFotoUrl(usuario?.fotoUrl);
 
     useEffect(() => {
         const aoRolar = () => {
             const rolou = window.scrollY > 90;
-            document.body.classList.toggle('is-scrolled', rolou)
-            if (!rolou) setBuscaFlutuanteAberta(false);
+            document.body.classList.toggle('is-scrolled', rolou);
+
+            if (!rolou) {
+                const estavaDigitandoNoFlutuante = document.activeElement === floatingInputRef.current;
+                setBuscaFlutuanteAberta(false);
+
+                if (estavaDigitandoNoFlutuante && globalInputRef.current) {
+                    const inputTopo = globalInputRef.current;
+                    inputTopo.focus();
+                    const fim = inputTopo.value.length;
+                    inputTopo.setSelectionRange(fim, fim);
+                }
+            }
         };
 
         window.addEventListener('scroll', aoRolar, { passive: true });
         aoRolar();
         return () => {
             window.removeEventListener('scroll', aoRolar);
-            document.body.classList.remove('is-scroled');
+            document.body.classList.remove('is-scrolled');
         };
     }, []);
+
+    useEffect(() => {
+        if (!buscaFlutuanteAberta) return;
+
+        const inputFlutuante = floatingInputRef.current;
+        if (inputFlutuante) {
+            inputFlutuante.focus();
+            const fim = inputFlutuante.value.length;
+            inputFlutuante.setSelectionRange(fim, fim);
+        }
+
+        const aoClicarFora = (e: MouseEvent) => {
+            if (floatingDockRef.current && !floatingDockRef.current.contains(e.target as Node)) {
+                setBuscaFlutuanteAberta(false);
+            }
+        };
+
+        const aoTeclar = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setBuscaFlutuanteAberta(false);
+            }
+        };
+
+        document.addEventListener('mousedown', aoClicarFora);
+        document.addEventListener('keydown', aoTeclar);
+        return () => {
+            document.removeEventListener('mousedown', aoClicarFora);
+            document.removeEventListener('keydown', aoTeclar);
+        };
+    }, [buscaFlutuanteAberta]);
 
     return (
         <>
@@ -52,7 +97,16 @@ export function Header({
 
                     <div className="search-pill-wrap">
                         <label htmlFor="globalSearchInput" className="sr-only">Buscar música, artista ou álbum</label>
-                        <input id="globalSearchInput" type="search" className="search-pill-input" placeholder="Buscar por música, artista ou álbum..." autoComplete="off" value={buscaGlobal} onChange={(e) => onMudarBusca(e.target.value)} />
+                        <input
+                            ref={globalInputRef}
+                            id="globalSearchInput"
+                            type="search"
+                            className="search-pill-input"
+                            placeholder="Buscar por música, artista ou álbum..."
+                            autoComplete="off"
+                            value={buscaGlobal}
+                            onChange={(e) => onMudarBusca(e.target.value)}
+                        />
                         {buscaGlobal ? (
                             <button type="button" className="search-pill-clear" aria-label="Limpar busca" onClick={() => onMudarBusca('')}>
                                 <Icon name="close" size={14} />
@@ -90,25 +144,48 @@ export function Header({
                 </div>
             </header>
 
-            <div className="floating-search-dock" aria-label="Busca rápida">
+            <div ref={floatingDockRef} className="floating-search-dock" aria-label="Busca rápida">
                 <div className="floating-search-popover" hidden={!buscaFlutuanteAberta}>
                     <div className="floating-search-field">
-                        <input type="search" className="search-pill-input" placeholder="Buscar por música, artista ou álbum..." autoComplete="off" value={buscaGlobal} onChange={(e) => onMudarBusca(e.target.value)} />
+                        <input
+                            ref={floatingInputRef}
+                            type="search"
+                            className="search-pill-input"
+                            placeholder="Buscar por música, artista ou álbum..."
+                            autoComplete="off"
+                            value={buscaGlobal}
+                            onChange={(e) => onMudarBusca(e.target.value)}
+                        />
                         {buscaGlobal ? (
-                            <button type="button" className="search-pill-clear" aria-label="Limpar busca" onClick={() => onMudarBusca('')}>
+                            <button
+                                type="button"
+                                className="search-pill-clear"
+                                aria-label="Limpar busca"
+                                onClick={() => {
+                                    onMudarBusca('');
+                                    floatingInputRef.current?.focus();
+                                }}
+                            >
                                 <Icon name="close" size={14} />
                             </button>
                         ) : (
                             <span className="search-pill-icon" aria-hidden="true">
-                                <Icon name="search" size={16}/>
+                                <Icon name="search" size={16} />
                             </span>
                         )}
                     </div>
                 </div>
 
-                <button type="button" className="floating-search-fab" aria-expanded={buscaFlutuanteAberta} aria-label="Abrir busca" title="Buscar no catálogo" onClick={() => setBuscaFlutuanteAberta((v) => !v)}>
-                    <Icon name="search" size={20}/>
-                    {buscaGlobal && <span className="floating-search-dot" aria-hidden="true"/>}
+                <button
+                    type="button"
+                    className="floating-search-fab"
+                    aria-expanded={buscaFlutuanteAberta}
+                    aria-label={buscaFlutuanteAberta ? 'Fechar busca' : 'Abrir busca'}
+                    title="Buscar no catálogo"
+                    onClick={() => setBuscaFlutuanteAberta((v) => !v)}
+                >
+                    <Icon name="search" size={20} />
+                    {buscaGlobal && <span className="floating-search-dot" aria-hidden="true" />}
                 </button>
             </div>
         </>

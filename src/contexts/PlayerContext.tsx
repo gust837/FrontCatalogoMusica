@@ -51,6 +51,7 @@ interface PlayerContextData {
   indiceVersoAtivo: number;
   mostrarTraducao: boolean;
   carregandoTraducao: boolean;
+  recentesIds: number[];
   selecionarMusica: (musica: Musica, iniciarAutomatico?: boolean) => Promise<void>;
   alternarPlayPause: () => void;
   irParaTempo: (segundos: number) => void;
@@ -69,9 +70,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [tempoAtual, setTempoAtual] = useState(0);
   const [mostrarTraducao, setMostrarTraducao] = useState(false);
   const [carregandoTraducao, setCarregandoTraducao] = useState(false);
+  const [recentesIds, setRecentesIds] = useState<number[]>(() => {
+    try {
+      const salvo = localStorage.getItem('acervo_recentes');
+      return salvo ? (JSON.parse(salvo) as number[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const autoPlayRef = useRef(false);
+  const requisicaoLetraIdRef = useRef(0);
 
   // Carrega o script da YouTube IFrame API uma única vez
   useEffect(() => {
@@ -83,12 +93,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Recria o player oculto sempre que mudar o youtubeVideoId
+  // Recria (ou destrói) o player oculto sempre que mudar o youtubeVideoId
   useEffect(() => {
-    const videoId = letraAtual?.youtubeVideoId;
-    if (!videoId) return;
-
-    const montarPlayer = () => {
+    const destruirPlayer = () => {
       if (playerRef.current) {
         try {
           playerRef.current.destroy();
@@ -97,6 +104,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         playerRef.current = null;
       }
+    };
+
+    const videoId = letraAtual?.youtubeVideoId;
+    if (!videoId) {
+      destruirPlayer();
+      return;
+    }
+
+    const montarPlayer = () => {
+      destruirPlayer();
 
       if (!window.YT?.Player) return;
 
@@ -125,6 +142,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     } else {
       window.onYouTubeIframeAPIReady = montarPlayer;
     }
+
+    return () => {
+      destruirPlayer();
+    };
   }, [letraAtual?.youtubeVideoId]);
 
   // Atualiza tempoAtual periodicamente enquanto a música está tocando
@@ -169,12 +190,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const selecionarMusica = useCallback(
     async (musica: Musica, iniciarAutomatico = false) => {
+      setRecentesIds((prev) => {
+        const atualizados = [musica.id, ...prev.filter((id) => id !== musica.id)].slice(0, 8);
+        try {
+          localStorage.setItem('acervo_recentes', JSON.stringify(atualizados));
+        } catch {
+          // ignora erro de storage
+        }
+        return atualizados;
+      });
+
       // Se já é a música carregada e o usuário clicou em Play, só alterna Play/Pause
       if (musicaAtual?.id === musica.id && letraAtual) {
         if (iniciarAutomatico) alternarPlayPause();
         return;
       }
 
+      const reqId = ++requisicaoLetraIdRef.current;
       autoPlayRef.current = iniciarAutomatico;
       setMusicaAtual(musica);
       setLetraAtual(null);
@@ -185,11 +217,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       try {
         const dados = await musicaService.obterLetra(musica.id);
-        setLetraAtual(dados);
+        if (requisicaoLetraIdRef.current === reqId) {
+          setLetraAtual(dados);
+        }
       } catch {
-        setLetraAtual(null);
+        if (requisicaoLetraIdRef.current === reqId) {
+          setLetraAtual(null);
+        }
       } finally {
-        setCarregandoLetra(false);
+        if (requisicaoLetraIdRef.current === reqId) {
+          setCarregandoLetra(false);
+        }
       }
     },
     [musicaAtual?.id, letraAtual, alternarPlayPause]
@@ -265,6 +303,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         indiceVersoAtivo,
         mostrarTraducao,
         carregandoTraducao,
+        recentesIds,
         selecionarMusica,
         alternarPlayPause,
         irParaTempo,

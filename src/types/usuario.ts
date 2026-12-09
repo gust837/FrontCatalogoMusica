@@ -15,7 +15,7 @@ export interface LoginResposta{
 
 export interface AvatarItem{
     nome: string;
-    cateoria: string;
+    categoria: string;
     url: string;
 }
 export interface AvatarCategoria{

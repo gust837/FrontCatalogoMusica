@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const API_ORIGIN = 'https://localhost:7071';
+export const API_ORIGIN = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || 'https://localhost:7071';
 export const TOKEN_STORAGE_KEY = 'acervo_token';
 
 export const api = axios.create({

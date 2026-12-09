@@ -3,6 +3,12 @@ export interface Genero{
     nome: string;
 }
 
+export interface ArtistaDetalhe{
+    id: number;
+    nome: string;
+    imagemUrl: string | null;
+}
+
 export interface Musica{
     id: number;
     spotifyId: string | null;
@@ -14,6 +20,7 @@ export interface Musica{
     albumDataLancamento: string | null;
     albumDataPrecisao: string| null;
     artistas: string[];
+    artistasDetalhes?: ArtistaDetalhe[];
     generos: Genero[];
 }
 

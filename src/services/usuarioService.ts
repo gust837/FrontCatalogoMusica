@@ -30,8 +30,7 @@ export const usuarioService = {
         form.append('arquivo', arquivo);
         const {data} = await api.post<{fotoUrl: string}>(
             '/Usuario/meu-perfil/foto',
-            form,
-            {headers: {'Content-Type': 'multipart/form-data'}}
+            form
         );
         return data.fotoUrl;
     },

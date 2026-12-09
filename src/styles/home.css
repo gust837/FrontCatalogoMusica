@@ -1,0 +1,650 @@
+/* ==========================================================================
+   HOME — COVERFLOW + SEÇÕES DO ACERVO (TEMA CLARO COBALTO)
+   ========================================================================== */
+.coverflow-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.coverflow-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 318px;
+  padding: 8px 44px;
+  overflow: hidden;
+}
+
+.coverflow-track {
+  position: relative;
+  width: 100%;
+  max-width: 860px;
+  height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cf-card {
+  position: absolute;
+  width: 288px;
+  border-radius: 22px;
+  overflow: hidden;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease, filter 320ms ease;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cf-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-color: var(--bg-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cf-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cf-card[data-offset="0"] {
+  z-index: 5;
+  transform: translateX(0) scale(1);
+  opacity: 1;
+  border-color: var(--border-strong);
+}
+
+.cf-card[data-offset="-1"] {
+  z-index: 4;
+  transform: translateX(-56%) scale(0.84);
+  opacity: 0.78;
+  filter: brightness(0.86);
+}
+
+.cf-card[data-offset="1"] {
+  z-index: 4;
+  transform: translateX(56%) scale(0.84);
+  opacity: 0.78;
+  filter: brightness(0.86);
+}
+
+.cf-card[data-offset="-2"] {
+  z-index: 3;
+  transform: translateX(-102%) scale(0.70);
+  opacity: 0.44;
+  filter: brightness(0.75);
+}
+
+.cf-card[data-offset="2"] {
+  z-index: 3;
+  transform: translateX(102%) scale(0.70);
+  opacity: 0.44;
+  filter: brightness(0.75);
+}
+
+.cf-card-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 46px 18px 16px;
+  background: linear-gradient(to top, rgba(6, 8, 12, 0.92) 0%, rgba(6, 8, 12, 0.56) 58%, transparent 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.cf-card[data-offset="0"] .cf-card-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cf-title {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.cf-artist {
+  font-size: 0.86rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.cf-play-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: background-color var(--ease), transform var(--ease);
+}
+
+@media (hover: hover) {
+  .cf-play-badge:hover {
+    background-color: var(--accent-primary);
+    border-color: transparent;
+    color: var(--on-accent);
+    transform: scale(1.06);
+  }
+}
+
+.cf-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 8;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--ease), color var(--ease);
+}
+
+.cf-nav-arrow.prev { left: 0; }
+.cf-nav-arrow.next { right: 0; }
+
+@media (hover: hover) {
+  .cf-nav-arrow:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+}
+
+.coverflow-caption-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.cf-caption-story {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  flex: 1 1 320px;
+}
+
+.cf-caption-story strong {
+  color: var(--text-main);
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   SEÇÕES DE HOME
+   ========================================================================== */
+.section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home-section {
+  padding-top: 26px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.section-title-group {
+  display: grid;
+  gap: 3px;
+}
+
+.section-subtitle {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.pill-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 2px;
+}
+
+.pill-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* Obras populares */
+.popular-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 24px;
+}
+
+.framed-song-card {
+  border-radius: 20px;
+  padding: 16px 16px 18px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: transform var(--ease), border-color var(--ease), background-color var(--ease);
+}
+
+@media (hover: hover) {
+  .framed-song-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-primary);
+  }
+}
+
+.framed-cover-btn {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  position: relative;
+  display: block;
+}
+
+.framed-card-meta {
+  text-align: left;
+  padding-inline: 2px;
+  display: grid;
+  gap: 4px;
+}
+
+.framed-card-title {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.3;
+  text-align: left;
+}
+
+.framed-card-artist {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.framed-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  margin-top: auto;
+}
+
+.mono-tag {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.card-tiny-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--ease), color var(--ease), border-color var(--ease);
+}
+
+@media (hover: hover) {
+  .card-tiny-btn:hover {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--on-accent);
+  }
+}
+
+.card-tiny-btn[aria-pressed="true"] {
+  color: var(--accent-secondary);
+  border-color: var(--accent-secondary);
+}
+
+/* Artistas populares na tela inicial */
+.home-artists-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 158px));
+  gap: 18px;
+}
+
+/* Adicionados recentemente */
+.recent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.recent-song-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--ease), transform var(--ease);
+}
+
+@media (hover: hover) {
+  .recent-song-card:hover {
+    border-color: var(--accent-primary);
+    transform: translateY(-2px);
+  }
+}
+
+.recent-cover-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.recent-cover-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recent-info {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  min-width: 0;
+}
+
+.recent-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.28;
+  text-align: left;
+}
+
+.recent-sub {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.recent-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.recent-date-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  background-color: var(--accent-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.recent-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* Histórias & Bastidores */
+.stories-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.story-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--ease), transform var(--ease);
+}
+
+@media (hover: hover) {
+  .story-card:hover {
+    border-color: var(--accent-primary);
+    transform: translateY(-2px);
+  }
+}
+
+.story-song-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.story-cover-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-cover-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-song-identity {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  min-width: 0;
+}
+
+.story-song-title {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .story-song-title:hover,
+  .recent-title:hover,
+  .framed-card-title:hover {
+    color: var(--accent-primary);
+  }
+}
+
+.story-song-sub {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.story-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.story-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.story-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.story-excerpt {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.story-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  margin-top: auto;
+}
+
+.story-read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  padding: 4px 0;
+  transition: gap var(--ease), opacity var(--ease);
+}
+
+@media (hover: hover) {
+  .story-read-btn:hover {
+    gap: 9px;
+    opacity: 0.9;
+  }
+}
+
+.empty-state {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+}
+
+/* Responsivo */
+@media (max-width: 920px) {
+  .recent-grid,
+  .stories-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .coverflow-stage {
+    padding: 4px 28px;
+    min-height: 256px;
+  }
+  .coverflow-track {
+    height: 244px;
+  }
+  .cf-card {
+    width: 224px;
+  }
+  .popular-rail {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 18px;
+  }
+  .home-artists-grid {
+    grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+    gap: 14px;
+  }
+  .recent-cover-btn {
+    width: 54px;
+    height: 54px;
+  }
+  .story-card {
+    padding: 16px;
+  }
+  .story-cover-btn {
+    width: 52px;
+    height: 52px;
+  }
+}

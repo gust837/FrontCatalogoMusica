@@ -1,192 +1,201 @@
-.catalogo-page {
+/* ==========================================================================
+   CATÁLOGO + DOSSIÊ COMPLETO + LETRAS SINCRONIZADAS (TEMA CLARO COBALTO)
+   ========================================================================== */
+.catalog-toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.catalogo-topo {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 12px;
-}
-
-.catalogo-subtitulo {
-  color: var(--text-muted);
-  font-size: 0.88rem;
-}
-
-.catalogo-filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.catalogo-select {
-  width: auto;
-  min-height: 38px;
-}
-
-/* Grade principal: lista à esquerda + ficha técnica/letra à direita */
-.catalogo-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.4fr);
-  gap: 20px;
-  align-items: start;
-}
-
-@media (max-width: 860px) {
-  .catalogo-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.catalogo-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.catalogo-vazio {
-  padding: 24px;
-  text-align: center;
-  color: var(--text-muted);
-}
-
-.catalogo-item {
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: border-color var(--ease), background-color var(--ease);
-}
-
-.catalogo-item:hover {
-  border-color: var(--border-strong);
-}
-
-.catalogo-item.is-selecionada {
-  border-color: var(--accent-primary);
-  background-color: var(--accent-soft);
-}
-
-.catalogo-item-linha {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.catalogo-item-titulo {
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-}
-
-.catalogo-item-artista {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-/* Painel de detalhes da música */
-.catalogo-detalhe {
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.catalogo-detalhe-topo {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.catalogo-capa {
-  width: 120px;
-  height: 120px;
-  border-radius: 16px;
-  object-fit: cover;
-  flex: none;
-}
-
-.catalogo-detalhe-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-.catalogo-detalhe-titulo {
-  font-size: 1.35rem;
-}
-
-.catalogo-detalhe-meta {
-  color: var(--text-muted);
-  font-size: 0.92rem;
-}
-
-.catalogo-detalhe-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.catalogo-btn-acao {
-  min-height: 36px;
-  padding: 6px 14px;
-  font-size: 0.82rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Caixa de Curiosidades & História */
-.catalogo-curiosidade {
-  background-color: var(--bg-inset);
-  border-radius: 14px;
   padding: 14px 16px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.select-pill {
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.dossier-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 26px;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 28px;
+}
+
+.dossier-cover-wrap {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  background-color: var(--bg-inset);
+}
+
+.story-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.dossier-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: var(--text-main);
+}
+
+.dossier-artist {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-inset);
   border: 1px solid var(--border-subtle);
 }
 
-.catalogo-curiosidade-label {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 700;
+.spec-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--accent-primary);
-  margin-bottom: 4px;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 
-.catalogo-curiosidade-texto {
-  font-size: 0.92rem;
-  line-height: 1.65;
+.spec-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Seção da Letra */
-.catalogo-letra-bloco {
+.sub-card {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
-.catalogo-letra-topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.catalogo-letra-titulo {
-  font-family: var(--font-display);
+.story-body {
   font-size: 1rem;
+  line-height: 1.72;
+  color: var(--text-main);
+  max-width: 66ch;
 }
 
-.catalogo-btn-traduzir {
-  min-height: 32px;
-  padding: 4px 12px;
+.lyrics-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.lyric-tab-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--font-display);
   font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.lyric-tab-btn[aria-selected="true"] {
+  background-color: var(--accent-primary);
+  color: var(--on-accent);
+}
+
+.lyrics-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 4px;
+}
+
+.lyric-line-btn {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  transition: background-color var(--ease);
+}
+
+@media (hover: hover) {
+  .lyric-line-btn:hover {
+    background-color: var(--bg-surface);
+  }
+}
+
+.lyric-line-btn.is-active {
+  background-color: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 42%, transparent);
+}
+
+.lyric-ts {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lyric-orig {
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--text-main);
+  line-height: 1.55;
+}
+
+.lyric-line-btn.is-active .lyric-orig {
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+.lyric-pt {
+  font-size: 0.88rem;
+  font-style: italic;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.lyric-line-static {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
 }
 
 .catalogo-letra-aviso {
@@ -198,35 +207,54 @@
   white-space: pre-line;
   line-height: 1.85;
   font-size: 0.95rem;
-}
-
-.catalogo-letra-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 340px;
-  overflow-y: auto;
-}
-
-.catalogo-verso-btn {
-  text-align: left;
-  padding: 6px 10px;
-  border-radius: 8px;
-  color: var(--text-muted);
-  transition: background-color var(--ease), color var(--ease);
-}
-
-.catalogo-verso-btn:hover {
-  background-color: var(--bg-inset);
   color: var(--text-main);
 }
 
-.catalogo-verso-btn.is-active {
-  font-weight: 700;
-  color: var(--accent-primary);
-  background-color: var(--accent-soft);
+/* Paginação */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.catalogo-verso-tempo {
-  margin-right: 10px;
+.page-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--ease), color var(--ease), background-color var(--ease);
+}
+
+.page-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.page-btn[aria-current="page"] {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+@media (max-width: 1080px) {
+  .dossier-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .spec-grid {
+    grid-template-columns: 1fr;
+  }
 }

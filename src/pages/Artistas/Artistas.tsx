@@ -1,79 +1,98 @@
 import type { Musica } from '../../types/musica';
-import './Artistas.css';
+import '../../styles/artistas.css';
 
 interface ArtistasPageProps {
-    musicas: Musica[];
-    onSelecionarArtista: (nomeArtista: string) => void;
+  musicas: Musica[];
+  onSelecionarArtista: (nomeArtista: string) => void;
 }
 
 interface ResumoArtista {
-    nome: string;
-    capaUrl: string | null;
-    generos: string[];
+  nome: string;
+  imagemUrl: string | null;
+  capaFallback: string | null;
 }
 
 export function ArtistasPage({ musicas, onSelecionarArtista }: ArtistasPageProps) {
-    const mapa = new Map<string, ResumoArtista>();
+  const mapa = new Map<string, ResumoArtista>();
 
-    for (const musica of musicas) {
-        for (const nomeArtista of musica.artistas) {
-            const atual = mapa.get(nomeArtista);
-            const generosMusica = musica.generos.map((g) => g.nome);
-
-            if (!atual) {
-                mapa.set(nomeArtista, {
-                    nome: nomeArtista,
-                    capaUrl: musica.albumCapaUrl,
-                    generos: [...generosMusica],
-                });
-            } else {
-                if (!atual.capaUrl && musica.albumCapaUrl) atual.capaUrl = musica.albumCapaUrl;
-                for (const g of generosMusica) {
-                    if (!atual.generos.includes(g)) atual.generos.push(g);
-                }
-            }
+  for (const musica of musicas) {
+    if (musica.artistasDetalhes && musica.artistasDetalhes.length > 0) {
+      for (const art of musica.artistasDetalhes) {
+        const atual = mapa.get(art.nome);
+        if (!atual) {
+          mapa.set(art.nome, {
+            nome: art.nome,
+            imagemUrl: art.imagemUrl,
+            capaFallback: musica.albumCapaUrl,
+          });
+        } else {
+          if (!atual.imagemUrl && art.imagemUrl) atual.imagemUrl = art.imagemUrl;
+          if (!atual.capaFallback && musica.albumCapaUrl) atual.capaFallback = musica.albumCapaUrl;
         }
+      }
+    } else {
+      for (const nomeArtista of musica.artistas) {
+        if (!mapa.has(nomeArtista)) {
+          mapa.set(nomeArtista, {
+            nome: nomeArtista,
+            imagemUrl: null,
+            capaFallback: musica.albumCapaUrl,
+          });
+        }
+      }
     }
+  }
 
-    const artistas = Array.from(mapa.values()).sort((a, b) => a.nome.localeCompare(b.nome));
+  const artistas = Array.from(mapa.values()).sort((a, b) =>
+    a.nome.localeCompare(b.nome, 'pt-BR')
+  );
 
-    return (
-        <div className="artistas-page">
-            <div>
-                <h1 className="section-heading">Artistas do Acervo</h1>
-                <p className="artistas-subtitulo">
-                    Clique em um artista para ver todas as músicas e curiosidades cadastradas.
-                </p>
-            </div>
+  return (
+    <section className="section-block">
+      <div>
+        <h1 className="section-heading" style={{ fontSize: '1.35rem' }}>
+          Artistas no Acervo
+        </h1>
+        <p className="section-subtitle">
+          Selecione um artista para filtrar suas obras e fichas técnicas no catálogo.
+        </p>
+      </div>
 
-            {artistas.length === 0 ? (
-                <div className="surface-card artistas-vazio">Nenhum artista cadastrado ainda.</div>
-            ) : (
-                <div className="artistas-grid">
-                    {artistas.map((art) => (
-                        <button
-                            key={art.nome}
-                            type="button"
-                            className="surface-card artista-card"
-                            onClick={() => onSelecionarArtista(art.nome)}
-                        >
-                            <img
-                                src={art.capaUrl || 'https://placehold.co/300x300/E8EFF7/1D4ED8?text=♪'}
-                                alt={art.nome}
-                                className="artista-capa"
-                            />
-                            <strong className="od-truncate artista-nome">{art.nome}</strong>
-                            <div className="od-cluster">
-                                {art.generos.slice(0, 3).map((g) => (
-                                    <span key={g} className="genre-chip">
-                                        {g}
-                                    </span>
-                                ))}
-                            </div>
-                        </button>
-                    ))}
-                </div>
-            )}
+      {artistas.length === 0 ? (
+        <div className="empty-state">
+          <p>Nenhum artista encontrado no catálogo ainda.</p>
         </div>
-    );
+      ) : (
+        <div className="artists-grid">
+          {artistas.map((artista) => {
+            const foto =
+              artista.imagemUrl ||
+              artista.capaFallback ||
+              'https://placehold.co/300x300/E8EFF7/1D4ED8?text=♪';
+
+            return (
+              <button
+                key={artista.nome}
+                type="button"
+                className="artist-card"
+                onClick={() => onSelecionarArtista(artista.nome)}
+              >
+                <span className="artist-thumb-wrap">
+                  <img
+                    className="od-media"
+                    src={foto}
+                    alt={artista.nome}
+                    loading="lazy"
+                  />
+                </span>
+                <span className="artist-card-info">
+                  <strong className="artist-card-name od-truncate">{artista.nome}</strong>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 }

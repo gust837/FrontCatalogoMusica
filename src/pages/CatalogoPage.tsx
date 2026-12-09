@@ -1,288 +1,586 @@
-import { useEffect, useState } from "react";
-import { useAuth } from "../contexts/AuthContext";
-import { usePlayer } from "../contexts/PlayerContext";
-import type { Musica, Genero } from "../types/musica";
-import { formatarDataAlbum, formatarDuracaoMs } from "../utils/formatadores";
-import { Icon } from "../components/Icons";
-import "../styles/catalogo.css";
+import { useEffect, useState, type CSSProperties } from 'react';
+import { Icon } from '../components/Icons';
+import { useAuth } from '../contexts/AuthContext';
+import { usePlayer } from '../contexts/PlayerContext';
+import type { Genero, Musica } from '../types/musica';
+import { formatarDataAlbum, formatarDuracaoMs } from '../utils/formatadores';
+import '../styles/home.css';
+import '../styles/catalogo.css';
 
 interface CatalogoPageProps {
-    musicas: Musica[];
-    generos: Genero[];
-    buscaGlobal: string;
-    somenteFavoritas: boolean;
-    artistaFiltro: string | null;
-    musicaInicialId: number | null;
-    onLimparArtistasFiltro: () => void;
-    onNotificar: (msg: string) => void;
-    onPedirLogin: () => void;
+  musicas: Musica[];
+  generos: Genero[];
+  buscaGlobal: string;
+  somenteFavoritas: boolean;
+  artistaFiltro: string | null;
+  musicaInicialId: number | null;
+  onSelecionarMusicaId: (id: number | null) => void;
+  onLimparFiltrosGlobais: () => void;
+  onNotificar: (msg: string) => void;
+  onPedirLogin: () => void;
 }
 
+type OrdenacaoCatalogo = 'recente' | 'titulo' | 'ano';
+
+const ITENS_POR_PAGINA = 10;
+const CAPA_FALLBACK = 'https://placehold.co/600x600/E8EFF7/1D4ED8?text=Acervo';
+
 export function CatalogoPage({
-    musicas,
-    generos,
-    buscaGlobal,
-    somenteFavoritas,
-    artistaFiltro,
-    musicaInicialId,
-    onLimparArtistasFiltro,
-    onNotificar,
-    onPedirLogin,
+  musicas,
+  generos,
+  buscaGlobal,
+  somenteFavoritas,
+  artistaFiltro,
+  musicaInicialId,
+  onSelecionarMusicaId,
+  onLimparFiltrosGlobais,
+  onNotificar,
+  onPedirLogin,
 }: CatalogoPageProps) {
-    const { ehFavorita, alternarFavorito } = useAuth();
-    const { musicaAtual, letraAtual, carregandoLetra, tocando, indiceVersoAtivo, mostrarTraducao, carregandoTraducao, selecionarMusica, irParaTempo, alternarTraducao } = usePlayer();
+  const { ehFavorita, alternarFavorito } = useAuth();
+  const {
+    musicaAtual,
+    letraAtual,
+    carregandoLetra,
+    tocando,
+    indiceVersoAtivo,
+    carregandoTraducao,
+    selecionarMusica,
+    irParaTempo,
+    alternarTraducao,
+  } = usePlayer();
 
-    const [generoFiltro, setGeneroFiltro] = useState<string>('Todos');
-    const [musicaSelecionadaId, setMusicaSelecionadaId] = useState<number | null>(null);
-    const [ultimoInicialId, setUltimoInicialId] = useState<number | null>(musicaInicialId);
+  const [generoFiltro, setGeneroFiltro] = useState<string>('Todos');
+  const [ordenacao, setOrdenacao] = useState<OrdenacaoCatalogo>('recente');
+  const [paginaAtual, setPaginaAtual] = useState<number>(1);
+  const [modoLetra, setModoLetra] = useState<'orig' | 'dual'>('orig');
 
-    if (musicaInicialId !== ultimoInicialId) {
-        setUltimoInicialId(musicaInicialId);
-        setMusicaSelecionadaId(musicaInicialId);
+  const musicaDetalhe = musicaInicialId
+    ? (musicas.find((m) => m.id === musicaInicialId) ?? null)
+    : null;
+
+  // Ao abrir o dossiê de uma música, garante que a letra dela esteja carregada (sem interromper outra música tocando)
+  useEffect(() => {
+    if (musicaDetalhe && musicaAtual?.id !== musicaDetalhe.id) {
+      selecionarMusica(musicaDetalhe, false);
     }
+  }, [musicaDetalhe, musicaAtual?.id, selecionarMusica]);
 
-    const termo = buscaGlobal.trim().toLowerCase();
-
-    const listarFiltrada = musicas.filter((m) => {
-        if (somenteFavoritas && !ehFavorita(m.id)) return false;
-        if (generoFiltro !== 'Todos' && !m.generos.some((g) => g.nome === generoFiltro)) return false;
-        if (artistaFiltro && !m.artistas.some((a) => a.toLowerCase() === artistaFiltro.toLowerCase())) {
-            return false;
-        }
-        if (termo) {
-            const texto = `${m.titulo} ${m.artistas.join(' ')} ${m.albumTitulo ?? ''}`.toLowerCase();
-            if (!texto.includes(termo)) return false;
-        }
-        return true;
-    });
-
-    const musicaDetalhe = musicas.find((m) => m.id === musicaSelecionadaId) ?? listarFiltrada[0] ?? null;
-
-    useEffect(() => {
-        if (musicaDetalhe && musicaAtual?.id !== musicaDetalhe.id) {
-            selecionarMusica(musicaDetalhe, false);
-        }
-    }, [musicaDetalhe, musicaAtual?.id, selecionarMusica]);
-
-    async function clicarFavorito(musica: Musica) {
-        const res = await alternarFavorito(musica.id);
-        if (res === 'nao-logado') {
-            onNotificar('Faça login para salvar músicas favoritas.');
-            onPedirLogin();
-        } else if (res === 'adicionado') {
-            onNotificar(`"${musica.titulo}" adicionada às favoritas.`);
-        } else {
-            onNotificar(`"${musica.titulo}" removida das favoritas.`);
-        }
+  async function clicarFavorito(musica: Musica) {
+    try {
+      const res = await alternarFavorito(musica.id);
+      if (res === 'nao-logado') {
+        onNotificar('Faça login para salvar músicas favoritas.');
+        onPedirLogin();
+      } else if (res === 'adicionado') {
+        onNotificar(`"${musica.titulo}" adicionada às favoritas.`);
+      } else {
+        onNotificar(`"${musica.titulo}" removida das favoritas.`);
+      }
+    } catch {
+      onNotificar('Não foi possível atualizar seus favoritos agora.');
     }
+  }
 
-    async function clicarTraduzir() {
-        const res = await alternarTraducao();
-        if (res === 'erro') {
-            onNotificar('Não foi possível traduzir esta letra no momento.')
-        }
+  async function selecionarModoLetra(novoModo: 'orig' | 'dual') {
+    if (novoModo === 'orig') {
+      setModoLetra('orig');
+      return;
     }
+    if (letraAtual?.traducaoPortugues) {
+      setModoLetra('dual');
+      return;
+    }
+    const res = await alternarTraducao();
+    if (res === 'ok') {
+      setModoLetra('dual');
+    } else if (res === 'ja-em-portugues') {
+      setModoLetra('orig');
+      onNotificar('Esta letra já está em português.');
+    } else {
+      onNotificar('Não foi possível traduzir esta letra no momento.');
+    }
+  }
 
-   return (
-    <div className="catalogo-page">
-      {/* CABEÇALHO E FILTROS */}
-      <div className="catalogo-topo">
-        <div>
-          <h1 className="section-heading">
-            {somenteFavoritas ? 'Minhas Músicas Favoritas' : 'Catálogo & Letras'}
-          </h1>
-          <p className="catalogo-subtitulo">
-            {listarFiltrada.length}{' '}
-            {listarFiltrada.length === 1 ? 'obra encontrada' : 'obras encontradas'}
-          </p>
-        </div>
+  function abrirDossie(id: number) {
+    setModoLetra('orig');
+    onSelecionarMusicaId(id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
-        <div className="catalogo-filtros">
-          {artistaFiltro && (
-            <button type="button" className="btn-secondary" onClick={onLimparArtistasFiltro}>
-              Artista: {artistaFiltro} ✕
-            </button>
-          )}
+  // =========================================================================
+  // VISÃO 2: DOSSIÊ COMPLETO (FICHA TÉCNICA, CURIOSIDADES E LETRA SINCRONIZADA)
+  // =========================================================================
+  if (musicaDetalhe) {
+    const favorita = ehFavorita(musicaDetalhe.id);
+    const tocandoEsta = musicaAtual?.id === musicaDetalhe.id && tocando;
+    const outrasDoAlbum = musicaDetalhe.albumTitulo
+      ? musicas.filter(
+          (m) => m.albumTitulo === musicaDetalhe.albumTitulo && m.id !== musicaDetalhe.id
+        )
+      : [];
 
-          <select
-            className="text-input catalogo-select"
-            value={generoFiltro}
-            onChange={(e) => setGeneroFiltro(e.target.value)}
-            aria-label="Filtrar por gênero"
+    const letraDaFaixa = letraAtual?.musicaId === musicaDetalhe.id ? letraAtual : null;
+    const linhasTraducao = letraDaFaixa?.traducaoPortugues
+      ? letraDaFaixa.traducaoPortugues.split(/\r?\n/)
+      : [];
+    const modoEfetivo = letraDaFaixa?.traducaoPortugues ? modoLetra : 'orig';
+
+    return (
+      <section className="section-block">
+        <div className="section-bar">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => onSelecionarMusicaId(null)}
           >
-            <option value="Todos">Todos os gêneros</option>
-            {generos.map((g) => (
-              <option key={g.id} value={g.nome}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* GRADE: LISTA À ESQUERDA + FICHA TÉCNICA & LETRA À DIREITA */}
-      <div className="catalogo-grid">
-        <div className="catalogo-lista">
-          {listarFiltrada.length === 0 ? (
-            <div className="surface-card catalogo-vazio">
-              Nenhuma música encontrada com os filtros atuais.
-            </div>
-          ) : (
-            listarFiltrada.map((m) => {
-              const selecionada = musicaDetalhe?.id === m.id;
-              const favorita = ehFavorita(m.id);
-
-              return (
-                <div
-                  key={m.id}
-                  className={`surface-card catalogo-item ${selecionada ? 'is-selecionada' : ''}`}
-                  onClick={() => setMusicaSelecionadaId(m.id)}
-                >
-                  <div className="catalogo-item-linha">
-                    <img
-                      src={m.albumCapaUrl || 'https://placehold.co/120x120/E8EFF7/1D4ED8?text=♪'}
-                      alt={m.titulo}
-                      className="row-thumb od-media-cover"
-                    />
-                    <div className="od-field od-fill">
-                      <strong className="od-truncate catalogo-item-titulo">{m.titulo}</strong>
-                      <span className="od-truncate catalogo-item-artista">
-                        {m.artistas.join(', ')}
-                      </span>
-                    </div>
-                    <span className="wave-time">{formatarDuracaoMs(m.duracaoMs)}</span>
-                    <button
-                      type="button"
-                      className="mini-arrow-btn"
-                      aria-label="Favoritar"
-                      aria-pressed={favorita}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        clicarFavorito(m);
-                      }}
-                    >
-                      <Icon name={favorita ? 'heart-fill' : 'heart'} size={14} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
+            <Icon name="chevron-left" size={15} />
+            <span>Voltar ao catálogo</span>
+          </button>
         </div>
 
-        {musicaDetalhe && (
-          <section className="surface-card catalogo-detalhe">
-            <div className="catalogo-detalhe-topo">
+        <article className="dossier-panel">
+          {/* COLUNA ESQUERDA: CAPA + FICHA TÉCNICA + SPOTIFY ID */}
+          <div className="od-stack" style={{ '--od-gap': '16px' } as CSSProperties}>
+            <div className="dossier-cover-wrap">
               <img
-                src={musicaDetalhe.albumCapaUrl || 'https://placehold.co/300x300/E8EFF7/1D4ED8?text=♪'}
-                alt={musicaDetalhe.titulo}
-                className="catalogo-capa"
+                className="od-media od-media-cover"
+                style={{ '--od-ratio': '1 / 1' } as CSSProperties}
+                src={musicaDetalhe.albumCapaUrl || CAPA_FALLBACK}
+                alt={`Capa de ${musicaDetalhe.albumTitulo ?? musicaDetalhe.titulo}`}
               />
+            </div>
 
-              <div className="catalogo-detalhe-info">
-                <h2 className="section-heading catalogo-detalhe-titulo">
-                  {musicaDetalhe.titulo}
-                </h2>
-                <p className="catalogo-detalhe-meta">
-                  <strong>{musicaDetalhe.artistas.join(', ')}</strong>
-                  {musicaDetalhe.albumTitulo && ` · ${musicaDetalhe.albumTitulo}`}
-                  {` · ${formatarDataAlbum(musicaDetalhe.albumDataLancamento, musicaDetalhe.albumDataPrecisao)}`}
-                </p>
+            <div className="spec-grid">
+              <div className="od-field">
+                <span className="spec-label">Lançamento</span>
+                <span className="spec-value">
+                  {formatarDataAlbum(
+                    musicaDetalhe.albumDataLancamento,
+                    musicaDetalhe.albumDataPrecisao
+                  )}
+                </span>
+              </div>
+              <div className="od-field">
+                <span className="spec-label">Duração</span>
+                <span className="spec-value">
+                  {formatarDuracaoMs(musicaDetalhe.duracaoMs)}
+                </span>
+              </div>
+              <div className="od-field">
+                <span className="spec-label">Gênero</span>
+                <span className="spec-value">
+                  {musicaDetalhe.generos.map((g) => g.nome).join(', ') || 'Não informado'}
+                </span>
+              </div>
+            </div>
 
-                <div className="od-cluster">
-                  {musicaDetalhe.generos.map((g) => (
-                    <span key={g.id} className="genre-chip">
-                      {g.nome}
-                    </span>
+            <div className="sub-card" style={{ padding: 14 }}>
+              <span className="spec-label">Identificador Spotify</span>
+              <span className="mono-tag od-truncate">
+                {musicaDetalhe.spotifyId || 'Cadastro manual'}
+              </span>
+            </div>
+          </div>
+
+          {/* COLUNA DIREITA: TÍTULO, AÇÕES, HISTÓRIA E LETRA SINCRONIZADA */}
+          <div className="od-stack" style={{ '--od-gap': '20px' } as CSSProperties}>
+            <div className="od-stack" style={{ '--od-gap': '6px' } as CSSProperties}>
+              <span className="story-kicker">
+                Acervo{musicaDetalhe.albumTitulo ? ` · ${musicaDetalhe.albumTitulo}` : ''}
+              </span>
+              <h1 className="dossier-title">{musicaDetalhe.titulo}</h1>
+              <p className="dossier-artist">{musicaDetalhe.artistas.join(', ')}</p>
+            </div>
+
+            <div className="od-cluster">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => selecionarMusica(musicaDetalhe, true)}
+              >
+                <Icon name={tocandoEsta ? 'pause' : 'play'} size={15} />
+                <span>{tocandoEsta ? 'Pausar faixa' : 'Ouvir faixa'}</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-secondary"
+                aria-pressed={favorita}
+                onClick={() => clicarFavorito(musicaDetalhe)}
+              >
+                <Icon name={favorita ? 'heart-fill' : 'heart'} size={15} />
+                <span>{favorita ? 'Favoritada' : 'Favoritar'}</span>
+              </button>
+            </div>
+
+            <div className="sub-card">
+              <h2 className="section-heading" style={{ fontSize: '1rem', color: 'var(--accent-primary)' }}>
+                História &amp; Curiosidades
+              </h2>
+              <p className="story-body">
+                {musicaDetalhe.descricao ||
+                  'Nenhuma curiosidade cadastrada para esta obra ainda.'}
+              </p>
+
+              {outrasDoAlbum.length > 0 && (
+                <div
+                  className="od-cluster"
+                  style={{ paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}
+                >
+                  <span className="mono-tag">Outras faixas do álbum:</span>
+                  {outrasDoAlbum.map((faixa) => (
+                    <button
+                      key={faixa.id}
+                      type="button"
+                      className="btn-secondary"
+                      style={{ minHeight: 30, padding: '4px 12px', fontSize: '0.78rem' }}
+                      onClick={() => abrirDossie(faixa.id)}
+                    >
+                      {faixa.titulo}
+                    </button>
                   ))}
                 </div>
-
-                <div className="catalogo-detalhe-acoes">
-                  <button
-                    type="button"
-                    className="btn-primary catalogo-btn-acao"
-                    onClick={() => selecionarMusica(musicaDetalhe, true)}
-                  >
-                    <Icon
-                      name={musicaAtual?.id === musicaDetalhe.id && tocando ? 'pause' : 'play'}
-                      size={14}
-                    />
-                    <span>
-                      {musicaAtual?.id === musicaDetalhe.id && tocando ? 'Pausar' : 'Ouvir faixa'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-secondary catalogo-btn-acao"
-                    onClick={() => clicarFavorito(musicaDetalhe)}
-                  >
-                    <Icon name={ehFavorita(musicaDetalhe.id) ? 'heart-fill' : 'heart'} size={14} />
-                    <span>{ehFavorita(musicaDetalhe.id) ? 'Favoritada' : 'Favoritar'}</span>
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
 
-            {musicaDetalhe.descricao && (
-              <div className="catalogo-curiosidade">
-                <span className="catalogo-curiosidade-label">História &amp; Curiosidades</span>
-                <p className="catalogo-curiosidade-texto">{musicaDetalhe.descricao}</p>
-              </div>
-            )}
+            <div className="sub-card">
+              <div className="section-bar">
+                <h2 className="section-heading" style={{ fontSize: '1rem', color: 'var(--accent-primary)' }}>
+                  Letra sincronizada
+                </h2>
 
-            <div className="catalogo-letra-bloco">
-              <div className="catalogo-letra-topo">
-                <h3 className="catalogo-letra-titulo">Letra</h3>
-
-                {letraAtual && (letraAtual.letraOriginal || letraAtual.linhasSincronizadas.length > 0) && (
-                  <button
-                    type="button"
-                    className="btn-secondary catalogo-btn-traduzir"
-                    disabled={carregandoTraducao}
-                    onClick={clicarTraduzir}
-                  >
-                    {carregandoTraducao
-                      ? 'Traduzindo...'
-                      : mostrarTraducao
-                        ? 'Ver original'
-                        : 'Traduzir'}
-                  </button>
-                )}
+                {letraDaFaixa &&
+                  (letraDaFaixa.letraOriginal || letraDaFaixa.linhasSincronizadas.length > 0) && (
+                    <div className="lyrics-tabs" role="tablist" aria-label="Idioma da letra">
+                      <button
+                        type="button"
+                        className="lyric-tab-btn"
+                        role="tab"
+                        aria-selected={modoEfetivo === 'orig'}
+                        disabled={carregandoTraducao}
+                        onClick={() => selecionarModoLetra('orig')}
+                      >
+                        Original
+                      </button>
+                      <button
+                        type="button"
+                        className="lyric-tab-btn"
+                        role="tab"
+                        aria-selected={modoEfetivo === 'dual'}
+                        disabled={carregandoTraducao}
+                        onClick={() => selecionarModoLetra('dual')}
+                      >
+                        {carregandoTraducao && modoEfetivo !== 'dual'
+                          ? 'Traduzindo...'
+                          : 'Bilíngue'}
+                      </button>
+                    </div>
+                  )}
               </div>
 
               {carregandoLetra ? (
                 <p className="catalogo-letra-aviso">Buscando letra sincronizada...</p>
-              ) : !letraAtual ? (
-                <p className="catalogo-letra-aviso">Letra não disponível para esta faixa.</p>
-              ) : mostrarTraducao && letraAtual.traducaoPortugues ? (
-                <div className="catalogo-letra-texto">{letraAtual.traducaoPortugues}</div>
-              ) : letraAtual.linhasSincronizadas.length > 0 ? (
-                <div className="catalogo-letra-lista">
-                  {letraAtual.linhasSincronizadas.map((linha, idx) => {
+              ) : !letraDaFaixa ||
+                (!letraDaFaixa.letraOriginal && letraDaFaixa.linhasSincronizadas.length === 0) ? (
+                <div className="empty-state">
+                  <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--text-main)' }}>
+                    Faixa instrumental ou sem letra
+                  </strong>
+                  <p style={{ fontSize: '0.88rem' }}>
+                    Esta obra não possui letra disponível no momento. Aproveite a ficha técnica e o
+                    player para acompanhar a audição.
+                  </p>
+                </div>
+              ) : letraDaFaixa.linhasSincronizadas.length > 0 ? (
+                <div className="lyrics-list">
+                  {letraDaFaixa.linhasSincronizadas.map((linha, idx) => {
                     const ativa = musicaAtual?.id === musicaDetalhe.id && idx === indiceVersoAtivo;
+                    const versoOrig = linha.texto || '♪';
+                    const versoPt = linhasTraducao[idx]?.trim() || '';
+                    const mostrarPt = Boolean(versoPt) && modoEfetivo === 'dual';
+
                     return (
                       <button
                         key={idx}
                         type="button"
-                        className={`catalogo-verso-btn ${ativa ? 'is-active' : ''}`}
+                        className={`lyric-line-btn ${ativa ? 'is-active' : ''}`}
                         onClick={() => irParaTempo(linha.tempoSegundos)}
                       >
-                        <span className="wave-time catalogo-verso-tempo">
-                          {linha.tempoFormatado}
+                        <span className="lyric-ts">{linha.tempoFormatado}</span>
+                        <span className="od-stack" style={{ '--od-gap': '2px' } as CSSProperties}>
+                          <span className="lyric-orig">{versoOrig}</span>
+                          {mostrarPt && <span className="lyric-pt">{versoPt}</span>}
                         </span>
-                        <span>{linha.texto || '♪'}</span>
                       </button>
                     );
                   })}
                 </div>
+              ) : modoEfetivo === 'dual' && letraDaFaixa.traducaoPortugues ? (
+                <div className="lyrics-list">
+                  {(letraDaFaixa.letraOriginal ?? '').split(/\r?\n/).map((verso, idx) => {
+                    const trad = linhasTraducao[idx]?.trim() || '';
+                    return (
+                      <div key={idx} className="lyric-line-static">
+                        <span className="lyric-orig">{verso || '\u00A0'}</span>
+                        {trad && trad !== verso.trim() && <span className="lyric-pt">{trad}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
               ) : (
-                <div className="catalogo-letra-texto">{letraAtual.letraOriginal}</div>
+                <div className="catalogo-letra-texto">{letraDaFaixa.letraOriginal}</div>
               )}
             </div>
-          </section>
+          </div>
+        </article>
+      </section>
+    );
+  }
+
+  // =========================================================================
+  // VISÃO 1: GRADE DO CATÁLOGO (TOOLBAR + CARDS QUADRADOS + PAGINAÇÃO)
+  // =========================================================================
+  const termo = buscaGlobal.trim().toLowerCase();
+
+  const listaFiltrada = musicas
+    .filter((m) => {
+      if (somenteFavoritas && !ehFavorita(m.id)) return false;
+      if (generoFiltro !== 'Todos' && !m.generos.some((g) => g.nome === generoFiltro)) {
+        return false;
+      }
+      if (
+        artistaFiltro &&
+        !m.artistas.some((a) => a.toLowerCase() === artistaFiltro.toLowerCase())
+      ) {
+        return false;
+      }
+      if (termo) {
+        const texto = `${m.titulo} ${m.artistas.join(' ')} ${m.albumTitulo ?? ''} ${m.generos.map((g) => g.nome).join(' ')}`.toLowerCase();
+        if (!texto.includes(termo)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (ordenacao === 'titulo') return a.titulo.localeCompare(b.titulo, 'pt-BR');
+      if (ordenacao === 'ano') {
+        return String(b.albumDataLancamento ?? '').localeCompare(
+          String(a.albumDataLancamento ?? '')
+        );
+      }
+      return b.id - a.id;
+    });
+
+  const totalPaginas = Math.max(1, Math.ceil(listaFiltrada.length / ITENS_POR_PAGINA));
+  const paginaSegura = Math.min(paginaAtual, totalPaginas);
+  const inicio = (paginaSegura - 1) * ITENS_POR_PAGINA;
+  const itensPagina = listaFiltrada.slice(inicio, inicio + ITENS_POR_PAGINA);
+  const intervaloInicio = listaFiltrada.length > 0 ? inicio + 1 : 0;
+  const intervaloFim = inicio + itensPagina.length;
+
+  const temFiltroAtivo =
+    somenteFavoritas || generoFiltro !== 'Todos' || Boolean(artistaFiltro) || Boolean(termo);
+
+  function limparTodosFiltros() {
+    setGeneroFiltro('Todos');
+    setPaginaAtual(1);
+    onLimparFiltrosGlobais();
+  }
+
+  return (
+    <section className="section-block">
+      <div className="section-bar">
+        <div>
+          <h1 className="section-heading" style={{ fontSize: '1.35rem' }}>
+            {somenteFavoritas
+              ? 'Minhas Favoritas'
+              : artistaFiltro
+                ? `Obras de ${artistaFiltro}`
+                : 'Catálogo Musical'}
+          </h1>
+          <p className="section-subtitle">
+            {listaFiltrada.length > 0
+              ? `Mostrando ${intervaloInicio}–${intervaloFim} de ${listaFiltrada.length} obra(s) · Página ${paginaSegura} de ${totalPaginas}`
+              : '0 obras encontradas para os filtros atuais.'}
+          </p>
+        </div>
+
+        {temFiltroAtivo && (
+          <button type="button" className="btn-secondary" onClick={limparTodosFiltros}>
+            Limpar filtros
+          </button>
         )}
       </div>
-    </div>
+
+      <div className="catalog-toolbar">
+        <div className="pill-strip" style={{ flex: '1 1 320px' }}>
+          {['Todos', ...generos.map((g) => g.nome)].map((nome) => (
+            <button
+              key={nome}
+              type="button"
+              className="genre-pill-btn"
+              aria-pressed={generoFiltro === nome}
+              onClick={() => {
+                setGeneroFiltro(nome);
+                setPaginaAtual(1);
+              }}
+            >
+              {nome}
+            </button>
+          ))}
+        </div>
+
+        <div className="od-row" style={{ '--od-gap': '10px' } as CSSProperties}>
+          <label htmlFor="catalogSortSelect" className="sr-only">
+            Ordenar por
+          </label>
+          <select
+            id="catalogSortSelect"
+            className="select-pill"
+            value={ordenacao}
+            onChange={(e) => {
+              setOrdenacao(e.target.value as OrdenacaoCatalogo);
+              setPaginaAtual(1);
+            }}
+          >
+            <option value="recente">Adicionadas recentemente</option>
+            <option value="titulo">Título (A–Z)</option>
+            <option value="ano">Lançamento mais recente</option>
+          </select>
+        </div>
+      </div>
+
+      {itensPagina.length === 0 ? (
+        <div className="empty-state">
+          <p style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+            Nenhuma música corresponde aos filtros atuais.
+          </p>
+          <p style={{ fontSize: '0.88rem' }}>
+            Tente limpar a busca ou selecionar outro gênero.
+          </p>
+          {temFiltroAtivo && (
+            <button type="button" className="btn-primary" onClick={limparTodosFiltros}>
+              Ver todo o acervo
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="popular-rail">
+            {itensPagina.map((m) => {
+              const favorita = ehFavorita(m.id);
+              const tocandoEsta = musicaAtual?.id === m.id && tocando;
+
+              return (
+                <article key={m.id} className="framed-song-card">
+                  <button
+                    type="button"
+                    className="framed-cover-btn"
+                    aria-label={`Abrir dossiê de ${m.titulo}`}
+                    onClick={() => abrirDossie(m.id)}
+                  >
+                    <img
+                      className="od-media od-media-cover"
+                      style={{ '--od-ratio': '1 / 1' } as CSSProperties}
+                      src={m.albumCapaUrl || CAPA_FALLBACK}
+                      alt={`Capa de ${m.albumTitulo ?? m.titulo}`}
+                      loading="lazy"
+                    />
+                  </button>
+
+                  <div className="framed-card-meta">
+                    <button
+                      type="button"
+                      className="framed-card-title od-truncate"
+                      onClick={() => abrirDossie(m.id)}
+                    >
+                      {m.titulo}
+                    </button>
+                    <span className="framed-card-artist od-truncate">
+                      {m.artistas.join(', ')}
+                    </span>
+                    <span className="mono-tag od-truncate">
+                      {m.generos.map((g) => g.nome).join(' · ') || 'Sem gênero'} ·{' '}
+                      {formatarDataAlbum(m.albumDataLancamento, m.albumDataPrecisao)}
+                    </span>
+                  </div>
+
+                  <div className="framed-card-foot">
+                    <span className="mono-tag">{formatarDuracaoMs(m.duracaoMs)}</span>
+                    <div className="od-row" style={{ '--od-gap': '8px' } as CSSProperties}>
+                      <button
+                        type="button"
+                        className="card-tiny-btn"
+                        aria-pressed={favorita}
+                        aria-label={`Favoritar ${m.titulo}`}
+                        onClick={() => clicarFavorito(m)}
+                      >
+                        <Icon name={favorita ? 'heart-fill' : 'heart'} size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="card-tiny-btn"
+                        aria-label={`${tocandoEsta ? 'Pausar' : 'Tocar'} ${m.titulo}`}
+                        onClick={() => selecionarMusica(m, true)}
+                      >
+                        <Icon name={tocandoEsta ? 'pause' : 'play'} size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {totalPaginas > 1 && (
+            <nav className="pagination-bar" aria-label="Paginação do catálogo">
+              <button
+                type="button"
+                className="page-btn"
+                disabled={paginaSegura <= 1}
+                aria-label="Página anterior"
+                onClick={() => {
+                  setPaginaAtual(Math.max(1, paginaSegura - 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <Icon name="chevron-left" size={14} />
+              </button>
+
+              {Array.from({ length: totalPaginas }, (_, idx) => {
+                const p = idx + 1;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    className="page-btn"
+                    aria-current={paginaSegura === p ? 'page' : undefined}
+                    onClick={() => {
+                      setPaginaAtual(p);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                className="page-btn"
+                disabled={paginaSegura >= totalPaginas}
+                aria-label="Próxima página"
+                onClick={() => {
+                  setPaginaAtual(Math.min(totalPaginas, paginaSegura + 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <Icon name="chevron-right" size={14} />
+              </button>
+            </nav>
+          )}
+        </>
+      )}
+    </section>
   );
 }
