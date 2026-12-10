@@ -165,7 +165,6 @@ export function HomePage({
                   const idx = (indiceSeguro + off + totalCarrossel) % totalCarrossel;
                   const m = musicas[idx];
                   const central = off === 0;
-                  const tocandoEsta = musicaAtual?.id === m.id && tocando;
 
                   return (
                     <div
@@ -191,21 +190,10 @@ export function HomePage({
                           alt={`Capa de ${m.albumTitulo ?? m.titulo}`}
                         />
                         <div className="cf-card-scrim">
-                          <div className="od-field od-fill">
-                            <span className="cf-title od-truncate">{m.titulo}</span>
+                          <div className="cf-scrim-content od-fill">
+                            <strong className="cf-title od-truncate">{m.titulo}</strong>
                             <span className="cf-artist od-truncate">{m.artistas.join(', ')}</span>
                           </div>
-                          <button
-                            type="button"
-                            className="cf-play-badge"
-                            aria-label={`${tocandoEsta ? 'Pausar' : 'Ouvir'} ${m.titulo}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              selecionarMusica(m, true);
-                            }}
-                          >
-                            <Icon name={tocandoEsta ? 'pause' : 'play'} size={18} />
-                          </button>
                         </div>
                       </div>
                     </div>
@@ -226,25 +214,43 @@ export function HomePage({
             </div>
 
             {musicaCentral && (
-              <div className="coverflow-caption-bar">
-                <p className="cf-caption-story">
-                  <strong>{musicaCentral.titulo}</strong>
-                  {musicaCentral.albumTitulo ? ` · ${musicaCentral.albumTitulo}` : ''} (
-                  {formatarDataAlbum(
-                    musicaCentral.albumDataLancamento,
-                    musicaCentral.albumDataPrecisao
-                  )}
-                  ) —{' '}
-                  {musicaCentral.descricao ||
-                    'Explore a ficha técnica, curiosidades e letra sincronizada.'}
-                </p>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onAbrirMusica(musicaCentral.id)}
-                >
-                  Abrir ficha &amp; letra
-                </button>
+              <div className="cf-curiosidade-card">
+                <div className="cf-curiosidade-topo">
+                  <div className="od-cluster">
+                    {musicaCentral.generos.map((g) => (
+                      <span key={g.id} className="genre-chip">
+                        {g.nome}
+                      </span>
+                    ))}
+                    {musicaCentral.albumTitulo && (
+                      <span className="cf-curiosidade-album">
+                        Álbum: <strong>{musicaCentral.albumTitulo}</strong> (
+                          {formatarDataAlbum(
+                            musicaCentral.albumDataLancamento,
+                            musicaCentral.albumDataPrecisao
+                          )}
+                        )
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="od-row">
+                    <button type='button' className="card-tiny-btn" aria-label={`Favoritar ${musicaCentral.titulo}`} aria-pressed={ehFavorita(musicaCentral.id)} onClick={() => clicarFavorito(musicaCentral)}>
+                      <Icon name={ehFavorita(musicaCentral.id) ? 'heart-fill' : 'heart'} size={15}/>
+                    </button>
+
+                    <button type='button' className="btn-secondary cf-btn-compacto" onClick={() => selecionarMusica(musicaCentral, true)}>
+                      <Icon name={musicaAtual?.id === musicaCentral.id && tocando ? 'pause' : 'play'} size={14}/>
+                      <span>{musicaAtual?.id === musicaCentral.id && tocando ? 'Pausar' : 'Ouvir'}</span>
+                    </button>
+
+                    <button type='button' className="btn-primary cf-btn-compacto" onClick={() => onAbrirMusica(musicaCentral.id)}>
+                      Ler ficha &amp; letra
+                    </button>
+                  </div>
+                </div>
+
+                <p className="cf-curiosidade-texto">{musicaCentral.descricao || 'Clique em "Ler ficha & letra" para explorar a história e a letra dessa faixa.'}</p>
               </div>
             )}
           </>

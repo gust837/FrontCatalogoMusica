@@ -116,8 +116,8 @@ export function CatalogoPage({
     const tocandoEsta = musicaAtual?.id === musicaDetalhe.id && tocando;
     const outrasDoAlbum = musicaDetalhe.albumTitulo
       ? musicas.filter(
-          (m) => m.albumTitulo === musicaDetalhe.albumTitulo && m.id !== musicaDetalhe.id
-        )
+        (m) => m.albumTitulo === musicaDetalhe.albumTitulo && m.id !== musicaDetalhe.id
+      )
       : [];
 
     const letraDaFaixa = letraAtual?.musicaId === musicaDetalhe.id ? letraAtual : null;
@@ -140,52 +140,61 @@ export function CatalogoPage({
         </div>
 
         <article className="dossier-panel">
-          {/* COLUNA ESQUERDA: CAPA + FICHA TÉCNICA + SPOTIFY ID */}
-          <div className="od-stack" style={{ '--od-gap': '16px' } as CSSProperties}>
+          {/* COLUNA ESQUERDA: CAPA + FICHA TÉCNICA */}
+          <aside className="dossier-aside">
             <div className="dossier-cover-wrap">
               <img
-                className="od-media od-media-cover"
-                style={{ '--od-ratio': '1 / 1' } as CSSProperties}
+                className="dossier-cover-img"
                 src={musicaDetalhe.albumCapaUrl || CAPA_FALLBACK}
                 alt={`Capa de ${musicaDetalhe.albumTitulo ?? musicaDetalhe.titulo}`}
               />
             </div>
 
-            <div className="spec-grid">
-              <div className="od-field">
-                <span className="spec-label">Lançamento</span>
-                <span className="spec-value">
+            <dl className="dossier-specs">
+              {musicaDetalhe.albumTitulo && (
+                <div className="dossier-spec-row">
+                  <dt className="spec-label">Álbum</dt>
+                  <dd className="spec-value">{musicaDetalhe.albumTitulo}</dd>
+                </div>
+              )}
+
+              <div className="dossier-spec-row">
+                <dt className="spec-label">Lançamento</dt>
+                <dd className="spec-value">
                   {formatarDataAlbum(
                     musicaDetalhe.albumDataLancamento,
                     musicaDetalhe.albumDataPrecisao
                   )}
-                </span>
+                </dd>
               </div>
-              <div className="od-field">
-                <span className="spec-label">Duração</span>
-                <span className="spec-value">
-                  {formatarDuracaoMs(musicaDetalhe.duracaoMs)}
-                </span>
-              </div>
-              <div className="od-field">
-                <span className="spec-label">Gênero</span>
-                <span className="spec-value">
-                  {musicaDetalhe.generos.map((g) => g.nome).join(', ') || 'Não informado'}
-                </span>
-              </div>
-            </div>
 
-            <div className="sub-card" style={{ padding: 14 }}>
-              <span className="spec-label">Identificador Spotify</span>
-              <span className="mono-tag od-truncate">
-                {musicaDetalhe.spotifyId || 'Cadastro manual'}
-              </span>
-            </div>
-          </div>
+              <div className="dossier-spec-row">
+                <dt className="spec-label">Duração</dt>
+                <dd className="spec-value">
+                  {formatarDuracaoMs(musicaDetalhe.duracaoMs)}
+                </dd>
+              </div>
+
+              <div className="dossier-spec-row dossier-spec-generos">
+                <dt className="spec-label">Gêneros</dt>
+                <dd className="dossier-generos-lista">
+                  {musicaDetalhe.generos.length > 0 ? (
+                    musicaDetalhe.generos.map((g) => (
+                      <span key={g.id} className="genre-chip">
+                        {g.nome}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="spec-value">Não informado</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </aside>
 
           {/* COLUNA DIREITA: TÍTULO, AÇÕES, HISTÓRIA E LETRA SINCRONIZADA */}
-          <div className="od-stack" style={{ '--od-gap': '20px' } as CSSProperties}>
-            <div className="od-stack" style={{ '--od-gap': '6px' } as CSSProperties}>
+          <div className="dossier-main">
+            <div className="dossier-header">
               <span className="story-kicker">
                 Acervo{musicaDetalhe.albumTitulo ? ` · ${musicaDetalhe.albumTitulo}` : ''}
               </span>
@@ -215,7 +224,7 @@ export function CatalogoPage({
             </div>
 
             <div className="sub-card">
-              <h2 className="section-heading" style={{ fontSize: '1rem', color: 'var(--accent-primary)' }}>
+              <h2 className="section-heading dossier-sub-heading">
                 História &amp; Curiosidades
               </h2>
               <p className="story-body">
@@ -224,17 +233,13 @@ export function CatalogoPage({
               </p>
 
               {outrasDoAlbum.length > 0 && (
-                <div
-                  className="od-cluster"
-                  style={{ paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}
-                >
+                <div className="od-cluster dossier-siblings">
                   <span className="mono-tag">Outras faixas do álbum:</span>
                   {outrasDoAlbum.map((faixa) => (
                     <button
                       key={faixa.id}
                       type="button"
-                      className="btn-secondary"
-                      style={{ minHeight: 30, padding: '4px 12px', fontSize: '0.78rem' }}
+                      className="btn-secondary dossier-sibling-btn"
                       onClick={() => abrirDossie(faixa.id)}
                     >
                       {faixa.titulo}
@@ -246,7 +251,7 @@ export function CatalogoPage({
 
             <div className="sub-card">
               <div className="section-bar">
-                <h2 className="section-heading" style={{ fontSize: '1rem', color: 'var(--accent-primary)' }}>
+                <h2 className="section-heading dossier-sub-heading">
                   Letra sincronizada
                 </h2>
 
@@ -284,10 +289,10 @@ export function CatalogoPage({
               ) : !letraDaFaixa ||
                 (!letraDaFaixa.letraOriginal && letraDaFaixa.linhasSincronizadas.length === 0) ? (
                 <div className="empty-state">
-                  <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--text-main)' }}>
+                  <strong className="dossier-empty-title">
                     Faixa instrumental ou sem letra
                   </strong>
-                  <p style={{ fontSize: '0.88rem' }}>
+                  <p className="catalogo-letra-aviso">
                     Esta obra não possui letra disponível no momento. Aproveite a ficha técnica e o
                     player para acompanhar a audição.
                   </p>
@@ -308,7 +313,7 @@ export function CatalogoPage({
                         onClick={() => irParaTempo(linha.tempoSegundos)}
                       >
                         <span className="lyric-ts">{linha.tempoFormatado}</span>
-                        <span className="od-stack" style={{ '--od-gap': '2px' } as CSSProperties}>
+                        <span className="lyric-line-text">
                           <span className="lyric-orig">{versoOrig}</span>
                           {mostrarPt && <span className="lyric-pt">{versoPt}</span>}
                         </span>
