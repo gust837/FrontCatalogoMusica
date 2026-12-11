@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import type { Genero, Musica } from "../types/musica";
 import { usuarioService } from "../services/usuarioService";
@@ -18,6 +18,8 @@ interface GestaoPageProps {
 
 type AbaGestao = 'musicas' | 'generos' | 'usuarios';
 
+const ITENS_POR_PAGINA = 20;
+
 export function GestaoPage({
     musicas,
     generos,
@@ -29,11 +31,94 @@ export function GestaoPage({
     const [usuarios, setUsuarios] = useState<Usuario[]>([]);
     const [novoGenero, setNovoGenero] = useState('');
 
+    // Paginação real no servidor + busca + seleção em lote na aba Músicas
+    const [buscaMusica, setBuscaMusica] = useState('');
+    const [buscaDebounced, setBuscaDebounced] = useState('');
+    const [paginaMusicas, setPaginaMusicas] = useState(1);
+    const [itensMusicas, setItensMusicas] = useState<Musica[]>(musicas);
+    const [totalMusicas, setTotalMusicas] = useState<number>(musicas.length);
+    const [carregandoMusicas, setCarregandoMusicas] = useState(false);
+    const [selecionadasIds, setSelecionadasIds] = useState<number[]>([]);
+    const [excluindoLote, setExcluindoLote] = useState(false);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setBuscaDebounced(buscaMusica);
+            setPaginaMusicas(1);
+        }, 250);
+        return () => window.clearTimeout(timer);
+    }, [buscaMusica]);
+
+    const carregarPaginaMusicas = useCallback(async (pagina: number, busca: string) => {
+        setCarregandoMusicas(true);
+        try {
+            const res = await musicaService.listar({
+                pagina,
+                tamanhoPagina: ITENS_POR_PAGINA,
+                busca: busca.trim() || undefined,
+                ordenacao: 'recente',
+            });
+            setItensMusicas(res.itens);
+            setTotalMusicas(res.total);
+        } catch {
+            onNotificar('Não foi possível carregar a lista de músicas.');
+        } finally {
+            setCarregandoMusicas(false);
+        }
+    }, [onNotificar]);
+
+    useEffect(() => {
+        if (aba !== 'musicas') return;
+        let cancelado = false;
+
+        musicaService
+            .listar({
+                pagina: paginaMusicas,
+                tamanhoPagina: ITENS_POR_PAGINA,
+                busca: buscaDebounced.trim() || undefined,
+                ordenacao: 'recente',
+            })
+            .then((res) => {
+                if (!cancelado) {
+                    setItensMusicas(res.itens);
+                    setTotalMusicas(res.total);
+                    setCarregandoMusicas(false);
+                }
+            })
+            .catch(() => {
+                if (!cancelado) setCarregandoMusicas(false);
+            });
+
+        return () => {
+            cancelado = true;
+        };
+    }, [aba, paginaMusicas, buscaDebounced]);
+
     useEffect(() => {
         if (aba === 'usuarios') {
             usuarioService.listarTodos().then(setUsuarios).catch(() => { });
         }
     }, [aba]);
+
+    const totalPaginas = Math.max(1, Math.ceil(totalMusicas / ITENS_POR_PAGINA));
+    const paginaSegura = Math.min(paginaMusicas, totalPaginas);
+    const todasDaPaginaSelecionadas =
+        itensMusicas.length > 0 && itensMusicas.every((m) => selecionadasIds.includes(m.id));
+
+    function alternarSelecao(id: number) {
+        setSelecionadasIds((atual) =>
+            atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]
+        );
+    }
+
+    function alternarSelecionarTodasDaPagina() {
+        const idsPagina = itensMusicas.map((m) => m.id);
+        if (todasDaPaginaSelecionadas) {
+            setSelecionadasIds((atual) => atual.filter((id) => !idsPagina.includes(id)));
+        } else {
+            setSelecionadasIds((atual) => Array.from(new Set([...atual, ...idsPagina])));
+        }
+    }
 
     async function excluirMusica(musica: Musica) {
         const confirmou = window.confirm(`Deseja remover "${musica.titulo}" do catálogo?`);
@@ -41,10 +126,40 @@ export function GestaoPage({
 
         try {
             await musicaService.excluir(musica.id);
-            await onRecarregarTudo();
+            setSelecionadasIds((atual) => atual.filter((id) => id !== musica.id));
+            await Promise.all([
+                onRecarregarTudo(),
+                carregarPaginaMusicas(paginaSegura, buscaDebounced),
+            ]);
             onNotificar(`"${musica.titulo}" removida do catálogo.`);
         } catch {
             onNotificar('Erro ao remover a música.');
+        }
+    }
+
+    async function excluirSelecionadas() {
+        if (selecionadasIds.length === 0) return;
+        const qtd = selecionadasIds.length;
+        const confirmou = window.confirm(
+            `Deseja remover ${qtd} ${qtd === 1 ? 'música selecionada' : 'músicas selecionadas'} do catálogo?`
+        );
+        if (!confirmou) return;
+
+        setExcluindoLote(true);
+        try {
+            const removidas = await musicaService.excluirEmLote(selecionadasIds);
+            setSelecionadasIds([]);
+            const novaPagina = itensMusicas.length <= removidas && paginaSegura > 1 ? paginaSegura - 1 : paginaSegura;
+            setPaginaMusicas(novaPagina);
+            await Promise.all([
+                onRecarregarTudo(),
+                carregarPaginaMusicas(novaPagina, buscaDebounced),
+            ]);
+            onNotificar(`${removidas} ${removidas === 1 ? 'música removida' : 'músicas removidas'} do catálogo.`);
+        } catch {
+            onNotificar('Erro ao remover as músicas selecionadas.');
+        } finally {
+            setExcluindoLote(false);
         }
     }
 
@@ -86,123 +201,218 @@ export function GestaoPage({
                     <p className="gestao-subtitulo">Administre músicas, gêneros e usuários cadastrados.</p>
                 </div>
 
-                    <div className="gestao-abas" role="tablist">
-                        <button type="button" className="admin-tab-btn" role="tab" aria-selected={aba === 'musicas'} onClick={() => setAba('musicas')}>
-                            Músicas ({musicas.length})
-                        </button>
-                        <button type="button" className="admin-tab-btn" role="tab" aria-selected={aba === 'generos'} onClick={() => setAba('generos')}>
-                            Gêneros ({generos.length})
-                        </button>
-                        <button type="button" className="admin-tab-btn" role="tab" aria-selected={aba === 'usuarios'} onClick={() => setAba('usuarios')}>
-                            Usuários
-                        </button>
-                    </div>
+                <div className="gestao-abas" role="tablist">
+                    <button type="button" className="admin-tab-btn" role="tab" aria-selected={aba === 'musicas'} onClick={() => setAba('musicas')}>
+                        Músicas ({totalMusicas})
+                    </button>
+                    <button type="button" className="admin-tab-btn" role="tab" aria-selected={aba === 'generos'} onClick={() => setAba('generos')}>
+                        Gêneros ({generos.length})
+                    </button>
+                    <button type="button" className="admin-tab-btn" role="tab" aria-selected={aba === 'usuarios'} onClick={() => setAba('usuarios')}>
+                        Usuários
+                    </button>
                 </div>
-
-                {aba === 'musicas' && (
-                    <section className="surface-card gestao-card">
-                        <div className="gestao-tabela-wrap">
-                            <table className="gestao-tabela">
-                                <thead>
-                                    <tr>
-                                        <th>Título</th>
-                                        <th>Artistas</th>
-                                        <th>Álbum</th>
-                                        <th>Duração</th>
-                                        <th>Ações</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {musicas.map((m) => (
-                                        <tr key={m.id}>
-                                            <td><strong>{m.titulo}</strong></td>
-                                            <td>{m.artistas.join(', ')}</td>
-                                            <td>{m.albumTitulo ?? '-'}</td>
-                                            <td>{formatarDuracaoMs(m.duracaoMs)}</td>
-                                            <td className="gestao-acoes-cell">
-                                                <button type="button" className="mini-arrow-btn" aria-label={`Remover ${m.titulo}`} onClick={() => excluirMusica(m)}>
-                                                    <Icon name="trash" size={14} />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                )}
-
-                {aba === 'generos' && (
-                    <section className="surface-card gestao-card">
-                        <form className="gestao-form-inline" onSubmit={cadastrarGenero}>
-                            <input type="text" className="text-input gestao-input-flex" placeholder="Nome do novo gênero (ex.: Jazz, Indie)..." value={novoGenero} onChange={(e) => setNovoGenero(e.target.value)} required />
-                            <button type="submit" className="btn-primary">
-                                <Icon name="plus" size={15} />
-                                <span>Adicionar gênero</span>
-                            </button>
-                        </form>
-
-                        <div className="gestao-tabela-wrap">
-                            <table className="gestao-tabela">
-                                <thead>
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Nome</th>
-                                        <th>Músicas vinculadas</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {generos.map((g) => (
-                                        <tr key={g.id}>
-                                            <td>#{g.id}</td>
-                                            <td><strong>{g.nome}</strong></td>
-                                            <td>{musicas.filter((m) => m.generos.some((x) => x.id === g.id)).length}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                )}
-
-                {aba === 'usuarios' && (
-                    <section className="surface-card gestao-card">
-                        <div className="gestao-tabela-wrap">
-                            <table className="gestao-tabela">
-                                <thead>
-                                    <tr>
-                                        <th>Nome</th>
-                                        <th>Email</th>
-                                        <th>Perfil</th>
-                                        <th>Status</th>
-                                        <th>Ações</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {usuarios.map((u) => (
-                                        <tr key={u.id}>
-                                            <td><strong>{u.nome}</strong></td>
-                                            <td>{u.email}</td>
-                                            <td>{u.perfil}</td>
-                                            <td>{u.ativo ? 'Ativo' : 'Inativo'}</td>
-                                            <td>
-                                                <button
-                                                    type="button"
-                                                    className="btn-secondary"
-                                                    disabled={u.id === usuarioLogado?.id}
-                                                    title={u.id === usuarioLogado?.id ? 'Você não pode desativar sua própria conta' : undefined}
-                                                    onClick={() => alternarAtivoUsuario(u)}
-                                                >
-                                                    {u.ativo ? 'Desativar' : 'Ativar'}
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                )}
             </div>
-        );
+
+            {aba === 'musicas' && (
+                <section className="surface-card gestao-card">
+                    <div className="gestao-toolbar">
+                        <input
+                            type="search"
+                            className="text-input gestao-input-flex"
+                            placeholder="Buscar música, artista, álbum ou gênero..."
+                            value={buscaMusica}
+                            onChange={(e) => setBuscaMusica(e.target.value)}
+                        />
+
+                        {selecionadasIds.length > 0 && (
+                            <div className="gestao-lote-bar">
+                                <span className="mono-tag">
+                                    {selecionadasIds.length}{' '}
+                                    {selecionadasIds.length === 1 ? 'selecionada' : 'selecionadas'}
+                                </span>
+                                <button
+                                    type="button"
+                                    className="btn-secondary"
+                                    disabled={excluindoLote}
+                                    onClick={() => setSelecionadasIds([])}
+                                >
+                                    Limpar
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-danger"
+                                    disabled={excluindoLote}
+                                    onClick={excluirSelecionadas}
+                                >
+                                    <Icon name="trash" size={14} />
+                                    <span>{excluindoLote ? 'Excluindo...' : `Excluir (${selecionadasIds.length})`}</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="gestao-tabela-wrap">
+                        <table className="gestao-tabela">
+                            <thead>
+                                <tr>
+                                    <th className="gestao-check-col">
+                                        <input
+                                            type="checkbox"
+                                            aria-label="Selecionar todas as músicas desta página"
+                                            checked={todasDaPaginaSelecionadas}
+                                            onChange={alternarSelecionarTodasDaPagina}
+                                        />
+                                    </th>
+                                    <th>Título</th>
+                                    <th>Artistas</th>
+                                    <th>Álbum</th>
+                                    <th>Duração</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {carregandoMusicas && itensMusicas.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="gestao-subtitulo">
+                                            Carregando músicas...
+                                        </td>
+                                    </tr>
+                                ) : itensMusicas.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="gestao-subtitulo">
+                                            Nenhuma música encontrada.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    itensMusicas.map((m) => {
+                                        const selecionada = selecionadasIds.includes(m.id);
+                                        return (
+                                            <tr key={m.id} className={selecionada ? 'is-selecionada' : undefined}>
+                                                <td className="gestao-check-col">
+                                                    <input
+                                                        type="checkbox"
+                                                        aria-label={`Selecionar ${m.titulo}`}
+                                                        checked={selecionada}
+                                                        onChange={() => alternarSelecao(m.id)}
+                                                    />
+                                                </td>
+                                                <td><strong>{m.titulo}</strong></td>
+                                                <td>{m.artistas.join(', ')}</td>
+                                                <td>{m.albumTitulo ?? '-'}</td>
+                                                <td>{formatarDuracaoMs(m.duracaoMs)}</td>
+                                                <td className="gestao-acoes-cell">
+                                                    <button type="button" className="mini-arrow-btn" aria-label={`Remover ${m.titulo}`} onClick={() => excluirMusica(m)}>
+                                                        <Icon name="trash" size={14} />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {totalPaginas > 1 && (
+                        <div className="gestao-paginacao">
+                            <span className="gestao-subtitulo">
+                                Página {paginaSegura} de {totalPaginas} · {totalMusicas} obras no total
+                            </span>
+                            <div className="gestao-paginacao-btns">
+                                <button
+                                    type="button"
+                                    className="btn-secondary"
+                                    disabled={paginaSegura <= 1 || carregandoMusicas}
+                                    onClick={() => setPaginaMusicas(Math.max(1, paginaSegura - 1))}
+                                >
+                                    Anterior
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-secondary"
+                                    disabled={paginaSegura >= totalPaginas || carregandoMusicas}
+                                    onClick={() => setPaginaMusicas(Math.min(totalPaginas, paginaSegura + 1))}
+                                >
+                                    Próxima
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </section>
+            )}
+
+            {aba === 'generos' && (
+                <section className="surface-card gestao-card">
+                    <form className="gestao-form-inline" onSubmit={cadastrarGenero}>
+                        <input type="text" className="text-input gestao-input-flex" placeholder="Nome do novo gênero (ex.: Jazz, Indie)..." value={novoGenero} onChange={(e) => setNovoGenero(e.target.value)} required />
+                        <button type="submit" className="btn-primary">
+                            <Icon name="plus" size={15} />
+                            <span>Adicionar gênero</span>
+                        </button>
+                    </form>
+
+                    <div className="gestao-tabela-wrap">
+                        <table className="gestao-tabela">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nome</th>
+                                    <th>Músicas vinculadas</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {generos.map((g) => (
+                                    <tr key={g.id}>
+                                        <td>#{g.id}</td>
+                                        <td><strong>{g.nome}</strong></td>
+                                        <td>{musicas.filter((m) => m.generos.some((x) => x.id === g.id)).length}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            )}
+
+            {aba === 'usuarios' && (
+                <section className="surface-card gestao-card">
+                    <div className="gestao-tabela-wrap">
+                        <table className="gestao-tabela">
+                            <thead>
+                                <tr>
+                                    <th>Nome</th>
+                                    <th>Email</th>
+                                    <th>Perfil</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {usuarios.map((u) => (
+                                    <tr key={u.id}>
+                                        <td><strong>{u.nome}</strong></td>
+                                        <td>{u.email}</td>
+                                        <td>{u.perfil}</td>
+                                        <td>{u.ativo ? 'Ativo' : 'Inativo'}</td>
+                                        <td>
+                                            <button
+                                                type="button"
+                                                className="btn-secondary"
+                                                disabled={u.id === usuarioLogado?.id}
+                                                title={u.id === usuarioLogado?.id ? 'Você não pode desativar sua própria conta' : undefined}
+                                                onClick={() => alternarAtivoUsuario(u)}
+                                            >
+                                                {u.ativo ? 'Desativar' : 'Ativar'}
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            )}
+        </div>
+    );
 }

@@ -1,7 +1,9 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { GenreStrip } from '../components/GenreStrip';
 import { Icon } from '../components/Icons';
 import { useAuth } from '../contexts/AuthContext';
 import { usePlayer, usePlayerProgress } from '../contexts/PlayerContext';
+import { favoritoService } from '../services/favoritoService';
 import { musicaService } from '../services/musicaService';
 import type { Genero, LetraResposta, Musica } from '../types/musica';
 import { formatarDataAlbum, formatarDuracaoMs } from '../utils/formatadores';
@@ -23,8 +25,23 @@ interface CatalogoPageProps {
 
 type OrdenacaoCatalogo = 'recente' | 'titulo' | 'ano';
 
-const ITENS_POR_PAGINA = 10;
+const ITENS_POR_PAGINA = 12;
 const CAPA_FALLBACK = 'https://placehold.co/600x600/E8EFF7/1D4ED8?text=Acervo';
+
+function gerarPaginasVisiveis(atual: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const paginas: (number | 'ellipsis')[] = [1];
+  const inicio = Math.max(2, atual - 1);
+  const fim = Math.min(total - 1, atual + 1);
+
+  if (inicio > 2) paginas.push('ellipsis');
+  for (let p = inicio; p <= fim; p++) paginas.push(p);
+  if (fim < total - 1) paginas.push('ellipsis');
+  paginas.push(total);
+  return paginas;
+}
 
 export function CatalogoPage({
   musicas,
@@ -54,6 +71,7 @@ export function CatalogoPage({
   const [generoFiltro, setGeneroFiltro] = useState<string>('Todos');
   const [ordenacao, setOrdenacao] = useState<OrdenacaoCatalogo>('recente');
   const [paginaAtual, setPaginaAtual] = useState<number>(1);
+  const [buscaDebounced, setBuscaDebounced] = useState<string>(buscaGlobal);
   const [modoLetra, setModoLetra] = useState<'orig' | 'dual'>('orig');
   const [letraLocalState, setLetraLocalState] = useState<{
     musicaId: number;
@@ -61,8 +79,117 @@ export function CatalogoPage({
   } | null>(null);
   const [carregandoTraducaoLocal, setCarregandoTraducaoLocal] = useState(false);
 
+  // Estado da paginação real no servidor (funciona acima de 100+ músicas)
+  const [itensServidor, setItensServidor] = useState<Musica[]>(musicas);
+  const [totalServidor, setTotalServidor] = useState<number>(musicas.length);
+  const [carregandoPagina, setCarregandoPagina] = useState<boolean>(false);
+  const [favoritasServidor, setFavoritasServidor] = useState<Musica[]>([]);
+  const [musicaDetalheRemota, setMusicaDetalheRemota] = useState<Musica | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setBuscaDebounced(buscaGlobal);
+      setPaginaAtual(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [buscaGlobal]);
+
+  const generoSelecionadoId = useMemo(
+    () => (generoFiltro === 'Todos' ? undefined : generos.find((g) => g.nome === generoFiltro)?.id),
+    [generoFiltro, generos]
+  );
+
+  // Busca paginada no servidor (quando não está em "Somente favoritas")
+  useEffect(() => {
+    if (somenteFavoritas || musicaInicialId) return;
+
+    let cancelado = false;
+    const termoLimpo = buscaDebounced.trim() || undefined;
+
+    musicaService
+      .listar({
+        pagina: paginaAtual,
+        tamanhoPagina: ITENS_POR_PAGINA,
+        busca: termoLimpo,
+        generoId: generoSelecionadoId,
+        artista: artistaFiltro || undefined,
+        ordenacao,
+      })
+      .then((res) => {
+        if (!cancelado) {
+          setItensServidor(res.itens);
+          setTotalServidor(res.total);
+          setCarregandoPagina(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelado) setCarregandoPagina(false);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [
+    somenteFavoritas,
+    musicaInicialId,
+    paginaAtual,
+    buscaDebounced,
+    generoSelecionadoId,
+    artistaFiltro,
+    ordenacao,
+    musicas,
+  ]);
+
+  // Quando "Somente favoritas" está ativo, carrega a lista completa de favoritas da API
+  useEffect(() => {
+    if (!somenteFavoritas) return;
+    let cancelado = false;
+
+    favoritoService
+      .listar()
+      .then((lista) => {
+        if (!cancelado) setFavoritasServidor(lista);
+      })
+      .catch(() => {
+        if (!cancelado) setFavoritasServidor([]);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [somenteFavoritas]);
+
+  // Busca detalhe da música na API se ela não estiver na página atual em memória
+  const musicaEmMemoria = useMemo(() => {
+    if (!musicaInicialId) return null;
+    return (
+      itensServidor.find((m) => m.id === musicaInicialId) ??
+      favoritasServidor.find((m) => m.id === musicaInicialId) ??
+      musicas.find((m) => m.id === musicaInicialId) ??
+      null
+    );
+  }, [musicaInicialId, itensServidor, favoritasServidor, musicas]);
+
+  useEffect(() => {
+    if (!musicaInicialId || musicaEmMemoria) return;
+    let cancelado = false;
+
+    musicaService
+      .buscarPorId(musicaInicialId)
+      .then((m) => {
+        if (!cancelado) setMusicaDetalheRemota(m);
+      })
+      .catch(() => {
+        if (!cancelado) setMusicaDetalheRemota(null);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [musicaInicialId, musicaEmMemoria]);
+
   const musicaDetalhe = musicaInicialId
-    ? (musicas.find((m) => m.id === musicaInicialId) ?? null)
+    ? (musicaEmMemoria ?? (musicaDetalheRemota?.id === musicaInicialId ? musicaDetalheRemota : null))
     : null;
 
   // Ao abrir o dossiê de uma música:
@@ -420,47 +547,60 @@ export function CatalogoPage({
   }
 
   // =========================================================================
-  // VISÃO 1: GRADE DO CATÁLOGO (TOOLBAR + CARDS QUADRADOS + PAGINAÇÃO)
+  // VISÃO 1: GRADE DO CATÁLOGO (TOOLBAR + CARDS QUADRADOS + PAGINAÇÃO SERVER-SIDE)
   // =========================================================================
-  const termo = buscaGlobal.trim().toLowerCase();
+  const termo = buscaDebounced.trim().toLowerCase();
 
-  const listaFiltrada = musicas
-    .filter((m) => {
-      if (somenteFavoritas && !ehFavorita(m.id)) return false;
-      if (generoFiltro !== 'Todos' && !m.generos.some((g) => g.nome === generoFiltro)) {
-        return false;
-      }
-      if (
-        artistaFiltro &&
-        !m.artistas.some((a) => a.toLowerCase() === artistaFiltro.toLowerCase())
-      ) {
-        return false;
-      }
-      if (termo) {
-        const texto = `${m.titulo} ${m.artistas.join(' ')} ${m.albumTitulo ?? ''} ${m.generos.map((g) => g.nome).join(' ')}`.toLowerCase();
-        if (!texto.includes(termo)) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      if (ordenacao === 'titulo') return a.titulo.localeCompare(b.titulo, 'pt-BR');
-      if (ordenacao === 'ano') {
-        return String(b.albumDataLancamento ?? '').localeCompare(
-          String(a.albumDataLancamento ?? '')
-        );
-      }
-      return b.id - a.id;
-    });
+  let itensPagina: Musica[];
+  let totalObras: number;
 
-  const totalPaginas = Math.max(1, Math.ceil(listaFiltrada.length / ITENS_POR_PAGINA));
+  if (somenteFavoritas) {
+    const filtradas = favoritasServidor
+      .filter((m) => {
+        if (!ehFavorita(m.id)) return false;
+        if (generoFiltro !== 'Todos' && !m.generos.some((g) => g.nome === generoFiltro)) {
+          return false;
+        }
+        if (
+          artistaFiltro &&
+          !m.artistas.some((a) => a.toLowerCase() === artistaFiltro.toLowerCase())
+        ) {
+          return false;
+        }
+        if (termo) {
+          const texto = `${m.titulo} ${m.artistas.join(' ')} ${m.albumTitulo ?? ''} ${m.generos.map((g) => g.nome).join(' ')}`.toLowerCase();
+          if (!texto.includes(termo)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (ordenacao === 'titulo') return a.titulo.localeCompare(b.titulo, 'pt-BR');
+        if (ordenacao === 'ano') {
+          return String(b.albumDataLancamento ?? '').localeCompare(
+            String(a.albumDataLancamento ?? '')
+          );
+        }
+        return b.id - a.id;
+      });
+
+    totalObras = filtradas.length;
+    const paginasFav = Math.max(1, Math.ceil(totalObras / ITENS_POR_PAGINA));
+    const pagFavSegura = Math.min(paginaAtual, paginasFav);
+    const iniFav = (pagFavSegura - 1) * ITENS_POR_PAGINA;
+    itensPagina = filtradas.slice(iniFav, iniFav + ITENS_POR_PAGINA);
+  } else {
+    totalObras = totalServidor;
+    itensPagina = itensServidor;
+  }
+
+  const totalPaginas = Math.max(1, Math.ceil(totalObras / ITENS_POR_PAGINA));
   const paginaSegura = Math.min(paginaAtual, totalPaginas);
   const inicio = (paginaSegura - 1) * ITENS_POR_PAGINA;
-  const itensPagina = listaFiltrada.slice(inicio, inicio + ITENS_POR_PAGINA);
-  const intervaloInicio = listaFiltrada.length > 0 ? inicio + 1 : 0;
+  const intervaloInicio = totalObras > 0 ? inicio + 1 : 0;
   const intervaloFim = inicio + itensPagina.length;
 
   const temFiltroAtivo =
-    somenteFavoritas || generoFiltro !== 'Todos' || Boolean(artistaFiltro) || Boolean(termo);
+    somenteFavoritas || generoFiltro !== 'Todos' || Boolean(artistaFiltro) || Boolean(buscaGlobal.trim());
 
   function limparTodosFiltros() {
     setGeneroFiltro('Todos');
@@ -480,9 +620,11 @@ export function CatalogoPage({
                 : 'Catálogo Musical'}
           </h1>
           <p className="section-subtitle">
-            {listaFiltrada.length > 0
-              ? `Mostrando ${intervaloInicio}–${intervaloFim} de ${listaFiltrada.length} obra(s) · Página ${paginaSegura} de ${totalPaginas}`
-              : '0 obras encontradas para os filtros atuais.'}
+            {carregandoPagina
+              ? 'Carregando obras...'
+              : totalObras > 0
+                ? `Mostrando ${intervaloInicio}–${intervaloFim} de ${totalObras} obra(s) · Página ${paginaSegura} de ${totalPaginas}`
+                : '0 obras encontradas para os filtros atuais.'}
           </p>
         </div>
 
@@ -494,22 +636,16 @@ export function CatalogoPage({
       </div>
 
       <div className="catalog-toolbar">
-        <div className="pill-strip" style={{ flex: '1 1 320px' }}>
-          {['Todos', ...generos.map((g) => g.nome)].map((nome) => (
-            <button
-              key={nome}
-              type="button"
-              className="genre-pill-btn"
-              aria-pressed={generoFiltro === nome}
-              onClick={() => {
-                setGeneroFiltro(nome);
-                setPaginaAtual(1);
-              }}
-            >
-              {nome}
-            </button>
-          ))}
-        </div>
+        <GenreStrip
+          opcoes={['Todos', ...generos.map((g) => g.nome)]}
+          selecionado={generoFiltro}
+          onSelecionar={(nome) => {
+            setGeneroFiltro(nome);
+            setPaginaAtual(1);
+            if (!somenteFavoritas) setCarregandoPagina(true);
+          }}
+          style={{ flex: '1 1 320px', minWidth: 0 }}
+        />
 
         <div className="od-row" style={{ '--od-gap': '10px' } as CSSProperties}>
           <label htmlFor="catalogSortSelect" className="sr-only">
@@ -522,6 +658,7 @@ export function CatalogoPage({
             onChange={(e) => {
               setOrdenacao(e.target.value as OrdenacaoCatalogo);
               setPaginaAtual(1);
+              if (!somenteFavoritas) setCarregandoPagina(true);
             }}
           >
             <option value="recente">Adicionadas recentemente</option>
@@ -628,23 +765,26 @@ export function CatalogoPage({
                 <Icon name="chevron-left" size={14} />
               </button>
 
-              {Array.from({ length: totalPaginas }, (_, idx) => {
-                const p = idx + 1;
-                return (
+              {gerarPaginasVisiveis(paginaSegura, totalPaginas).map((item, idx) =>
+                item === 'ellipsis' ? (
+                  <span key={`ellipsis-${idx}`} className="mono-tag" style={{ paddingInline: 6 }}>
+                    …
+                  </span>
+                ) : (
                   <button
-                    key={p}
+                    key={item}
                     type="button"
                     className="page-btn"
-                    aria-current={paginaSegura === p ? 'page' : undefined}
+                    aria-current={paginaSegura === item ? 'page' : undefined}
                     onClick={() => {
-                      setPaginaAtual(p);
+                      setPaginaAtual(item);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
-                    {p}
+                    {item}
                   </button>
-                );
-              })}
+                )
+              )}
 
               <button
                 type="button"

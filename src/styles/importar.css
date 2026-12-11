@@ -72,10 +72,28 @@
   gap: 14px;
 }
 
+.importar-generos-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.importar-genero-filtro {
+  max-width: 200px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+
 .importar-generos-lista {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  max-height: 170px;
+  overflow-y: auto;
+  padding: 2px;
 }
 
 .importar-vazio {

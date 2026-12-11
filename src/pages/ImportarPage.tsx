@@ -26,7 +26,13 @@ export function ImportarPage({
     const [selecionada, setSelecionada] = useState<SpotifyBuscaItem | null>(null);
     const [descricao, setDescricao] = useState('');
     const [idsGeneros, setIdsGeneros] = useState<number[]>([]);
+    const [filtroGenero, setFiltroGenero] = useState('');
     const [importando, setImportando] = useState(false);
+
+    const termoGenero = filtroGenero.trim().toLowerCase();
+    const generosFiltrados = termoGenero
+        ? generos.filter((g) => g.nome.toLowerCase().includes(termoGenero))
+        : generos;
 
     useEffect(() => {
         if (generos.length === 0) {
@@ -135,7 +141,20 @@ export function ImportarPage({
                             </div>
 
                             <div className="od-field">
-                                <span className="field-label">Gênero *</span>
+                                <div className="importar-generos-header">
+                                    <span className="field-label">
+                                        Gênero *{idsGeneros.length > 0 ? ` (${idsGeneros.length} selecionado${idsGeneros.length > 1 ? 's' : ''})` : ''}
+                                    </span>
+                                    {generos.length > 8 && (
+                                        <input
+                                            type="search"
+                                            className="text-input importar-genero-filtro"
+                                            placeholder="Filtrar gênero..."
+                                            value={filtroGenero}
+                                            onChange={(e) => setFiltroGenero(e.target.value)}
+                                        />
+                                    )}
+                                </div>
                                 {generos.length === 0 ? (
                                     <div className="importar-generos-lista">
                                         <span className="importar-subtitulo">Nenhum gênero carregado.</span>
@@ -143,9 +162,11 @@ export function ImportarPage({
                                             Recarregar gêneros
                                         </button>
                                     </div>
+                                ) : generosFiltrados.length === 0 ? (
+                                    <p className="importar-subtitulo">Nenhum gênero encontrado para "{filtroGenero}".</p>
                                 ) : (
                                     <div className="importar-generos-lista">
-                                        {generos.map((g) => (
+                                        {generosFiltrados.map((g) => (
                                             <button key={g.id} type="button" className="genre-pill-btn" aria-pressed={idsGeneros.includes(g.id)} onClick={() => alternarGenero(g.id)}>{g.nome}</button>
                                         ))}
                                     </div>

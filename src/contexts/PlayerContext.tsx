@@ -15,15 +15,16 @@ declare global {
   interface Window {
     YT?: {
       Player: new (
-        elementId: string,
+        element: string | HTMLElement,
         config: {
           height: string;
           width: string;
           videoId: string;
-          playerVars?: Record<string, number>;
+          playerVars?: Record<string, number | string>;
           events?: {
             onReady?: (e: { target: YTPlayerInstance }) => void;
             onStateChange?: (e: { data: number }) => void;
+            onError?: (e: { data: number }) => void;
           };
         }
       ) => YTPlayerInstance;
@@ -84,6 +85,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   });
 
   const playerRef = useRef<YTPlayerInstance | null>(null);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const autoPlayRef = useRef(false);
   const requisicaoLetraIdRef = useRef(0);
   const tempoAtualRef = useRef(0);
@@ -110,6 +112,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         playerRef.current = null;
       }
+      if (playerContainerRef.current) {
+        playerContainerRef.current.innerHTML = '';
+      }
     };
 
     const videoId = letraAtual?.youtubeVideoId;
@@ -121,13 +126,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const montarPlayer = () => {
       destruirPlayer();
 
-      if (!window.YT?.Player) return;
+      if (!window.YT?.Player || !playerContainerRef.current) return;
 
-      playerRef.current = new window.YT.Player('yt-hidden-player', {
-        height: '1',
-        width: '1',
+      const host = document.createElement('div');
+      playerContainerRef.current.appendChild(host);
+
+      playerRef.current = new window.YT.Player(host, {
+        height: '200',
+        width: '200',
         videoId,
-        playerVars: { autoplay: autoPlayRef.current ? 1 : 0, controls: 0 },
+        playerVars: {
+          autoplay: autoPlayRef.current ? 1 : 0,
+          controls: 0,
+          enablejsapi: 1,
+          playsinline: 1,
+          origin: window.location.origin,
+        },
         events: {
           onReady: (e) => {
             if (autoPlayRef.current) {
@@ -138,6 +152,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             // 1 = PLAYING, 2 = PAUSED, 0 = ENDED
             setTocando(e.data === 1);
             if (e.data === 0) setTempoAtual(0);
+          },
+          onError: (e) => {
+            console.warn('[Player YouTube] Erro ao reproduzir vídeo:', videoId, 'código:', e.data);
+            setTocando(false);
           },
         },
       });
@@ -347,13 +365,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       <PlayerProgressContext.Provider value={progressValue}>
         {children}
 
-        {/* Container oculto do YouTube IFrame Player */}
+        {/* Container oculto do YouTube IFrame Player (tamanho mínimo 200x200 exigido pela API do YouTube) */}
         <div
+          ref={playerContainerRef}
           aria-hidden="true"
-          style={{ position: 'fixed', width: 1, height: 1, opacity: 0, pointerEvents: 'none', bottom: 0, left: 0 }}
-        >
-          <div id="yt-hidden-player" />
-        </div>
+          style={{
+            position: 'fixed',
+            width: 200,
+            height: 200,
+            left: '-9999px',
+            top: 0,
+            opacity: 0,
+            pointerEvents: 'none',
+          }}
+        />
       </PlayerProgressContext.Provider>
     </PlayerContext.Provider>
   );

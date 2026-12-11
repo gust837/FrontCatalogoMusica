@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
+import { GenreStrip } from '../../components/GenreStrip';
 import { Icon } from '../../components/Icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePlayer } from '../../contexts/PlayerContext';
@@ -270,22 +271,14 @@ export function HomePage({
         <div className="section-bar">
           <h2 className="section-heading">Explorar por gênero</h2>
         </div>
-        <div className="pill-strip" role="group" aria-label="Filtrar por gênero">
-          {['Todos', ...generos.map((g) => g.nome)].map((nome) => (
-            <button
-              key={nome}
-              type="button"
-              className="genre-pill-btn"
-              aria-pressed={generoAtivo === nome}
-              onClick={() => {
-                setGeneroAtivo(nome);
-                setOffsetHistorias(0);
-              }}
-            >
-              {nome}
-            </button>
-          ))}
-        </div>
+        <GenreStrip
+          opcoes={['Todos', ...generos.map((g) => g.nome)]}
+          selecionado={generoAtivo}
+          onSelecionar={(nome) => {
+            setGeneroAtivo(nome);
+            setOffsetHistorias(0);
+          }}
+        />
       </section>
 
       {musicasFiltradas.length === 0 ? (

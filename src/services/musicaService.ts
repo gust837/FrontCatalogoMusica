@@ -21,6 +21,8 @@ export const musicaService = {
         tamanhoPagina?: number;
         busca?: string;
         generoId?: number;
+        artista?: string;
+        ordenacao?: 'recente' | 'titulo' | 'ano';
     }) : Promise<PaginacaoMusicas> {
         const {data} = await api.get<PaginacaoMusicas>('/Musica', {params});
         return data;
@@ -52,6 +54,11 @@ export const musicaService = {
 
      async excluir(id:number): Promise<void>{
         await api.delete(`/Musica/${id}`);
+     },
+
+     async excluirEmLote(ids: number[]): Promise<number>{
+        const {data} = await api.post<{removidas: number}>('/Musica/excluir-lote', { ids });
+        return data.removidas;
      },
 
      async importarDoSpotify(payload: ImportarSpotifyPayload): Promise<Musica>{

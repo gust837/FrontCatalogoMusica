@@ -69,3 +69,49 @@
   color: var(--text-muted);
   font-size: 0.88rem;
 }
+
+.gestao-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.gestao-lote-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gestao-check-col {
+  width: 36px;
+  text-align: center !important;
+}
+
+.gestao-check-col input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.gestao-tabela tbody tr.is-selecionada {
+  background-color: var(--accent-soft);
+}
+
+.gestao-paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.gestao-paginacao-btns {
+  display: flex;
+  gap: 8px;
+}

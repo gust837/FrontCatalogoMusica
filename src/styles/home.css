@@ -287,6 +287,14 @@
   line-height: 1.45;
 }
 
+.pill-strip-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .pill-strip {
   display: flex;
   align-items: center;
@@ -294,10 +302,34 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding-block: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .pill-strip::-webkit-scrollbar {
   display: none;
+}
+
+.pill-strip-arrow {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--ease), color var(--ease);
+}
+
+@media (hover: hover) {
+  .pill-strip-arrow:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
 }
 
 /* Obras populares */
