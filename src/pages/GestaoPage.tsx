@@ -40,6 +40,20 @@ export function GestaoPage({
     const [carregandoMusicas, setCarregandoMusicas] = useState(false);
     const [selecionadasIds, setSelecionadasIds] = useState<number[]>([]);
     const [excluindoLote, setExcluindoLote] = useState(false);
+    const [confirmacaoExclusao, setConfirmacaoExclusao] = useState<
+        | { tipo: 'unica'; musica: Musica }
+        | { tipo: 'lote'; ids: number[]; nomesPreview: string[] }
+        | null
+    >(null);
+
+    useEffect(() => {
+        if (!confirmacaoExclusao || excluindoLote) return;
+        const aoPressionarTecla = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setConfirmacaoExclusao(null);
+        };
+        window.addEventListener('keydown', aoPressionarTecla);
+        return () => window.removeEventListener('keydown', aoPressionarTecla);
+    }, [confirmacaoExclusao, excluindoLote]);
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -120,44 +134,57 @@ export function GestaoPage({
         }
     }
 
-    async function excluirMusica(musica: Musica) {
-        const confirmou = window.confirm(`Deseja remover "${musica.titulo}" do catálogo?`);
-        if (!confirmou) return;
-
-        try {
-            await musicaService.excluir(musica.id);
-            setSelecionadasIds((atual) => atual.filter((id) => id !== musica.id));
-            await Promise.all([
-                onRecarregarTudo(),
-                carregarPaginaMusicas(paginaSegura, buscaDebounced),
-            ]);
-            onNotificar(`"${musica.titulo}" removida do catálogo.`);
-        } catch {
-            onNotificar('Erro ao remover a música.');
-        }
+    function solicitarExclusaoMusica(musica: Musica) {
+        setConfirmacaoExclusao({ tipo: 'unica', musica });
     }
 
-    async function excluirSelecionadas() {
+    function solicitarExclusaoSelecionadas() {
         if (selecionadasIds.length === 0) return;
-        const qtd = selecionadasIds.length;
-        const confirmou = window.confirm(
-            `Deseja remover ${qtd} ${qtd === 1 ? 'música selecionada' : 'músicas selecionadas'} do catálogo?`
-        );
-        if (!confirmou) return;
+        const nomesPreview = itensMusicas
+            .filter((m) => selecionadasIds.includes(m.id))
+            .map((m) => m.titulo)
+            .slice(0, 4);
+        setConfirmacaoExclusao({
+            tipo: 'lote',
+            ids: [...selecionadasIds],
+            nomesPreview,
+        });
+    }
+
+    async function confirmarExclusao() {
+        if (!confirmacaoExclusao) return;
 
         setExcluindoLote(true);
         try {
-            const removidas = await musicaService.excluirEmLote(selecionadasIds);
-            setSelecionadasIds([]);
-            const novaPagina = itensMusicas.length <= removidas && paginaSegura > 1 ? paginaSegura - 1 : paginaSegura;
-            setPaginaMusicas(novaPagina);
-            await Promise.all([
-                onRecarregarTudo(),
-                carregarPaginaMusicas(novaPagina, buscaDebounced),
-            ]);
-            onNotificar(`${removidas} ${removidas === 1 ? 'música removida' : 'músicas removidas'} do catálogo.`);
+            if (confirmacaoExclusao.tipo === 'unica') {
+                const { musica } = confirmacaoExclusao;
+                await musicaService.excluir(musica.id);
+                setSelecionadasIds((atual) => atual.filter((id) => id !== musica.id));
+                const novaPagina =
+                    itensMusicas.length <= 1 && paginaSegura > 1 ? paginaSegura - 1 : paginaSegura;
+                setPaginaMusicas(novaPagina);
+                await Promise.all([
+                    onRecarregarTudo(),
+                    carregarPaginaMusicas(novaPagina, buscaDebounced),
+                ]);
+                onNotificar(`"${musica.titulo}" removida do catálogo.`);
+            } else {
+                const removidas = await musicaService.excluirEmLote(confirmacaoExclusao.ids);
+                setSelecionadasIds([]);
+                const novaPagina =
+                    itensMusicas.length <= removidas && paginaSegura > 1 ? paginaSegura - 1 : paginaSegura;
+                setPaginaMusicas(novaPagina);
+                await Promise.all([
+                    onRecarregarTudo(),
+                    carregarPaginaMusicas(novaPagina, buscaDebounced),
+                ]);
+                onNotificar(
+                    `${removidas} ${removidas === 1 ? 'música removida' : 'músicas removidas'} do catálogo.`
+                );
+            }
+            setConfirmacaoExclusao(null);
         } catch {
-            onNotificar('Erro ao remover as músicas selecionadas.');
+            onNotificar('Erro ao remover a(s) música(s).');
         } finally {
             setExcluindoLote(false);
         }
@@ -243,7 +270,7 @@ export function GestaoPage({
                                     type="button"
                                     className="btn-danger"
                                     disabled={excluindoLote}
-                                    onClick={excluirSelecionadas}
+                                    onClick={solicitarExclusaoSelecionadas}
                                 >
                                     <Icon name="trash" size={14} />
                                     <span>{excluindoLote ? 'Excluindo...' : `Excluir (${selecionadasIds.length})`}</span>
@@ -302,7 +329,7 @@ export function GestaoPage({
                                                 <td>{m.albumTitulo ?? '-'}</td>
                                                 <td>{formatarDuracaoMs(m.duracaoMs)}</td>
                                                 <td className="gestao-acoes-cell">
-                                                    <button type="button" className="mini-arrow-btn" aria-label={`Remover ${m.titulo}`} onClick={() => excluirMusica(m)}>
+                                                    <button type="button" className="mini-arrow-btn" aria-label={`Remover ${m.titulo}`} onClick={() => solicitarExclusaoMusica(m)}>
                                                         <Icon name="trash" size={14} />
                                                     </button>
                                                 </td>
@@ -412,6 +439,89 @@ export function GestaoPage({
                         </table>
                     </div>
                 </section>
+            )}
+
+            {confirmacaoExclusao && (
+                <div
+                    className="gestao-modal-backdrop"
+                    role="presentation"
+                    onClick={() => {
+                        if (!excluindoLote) setConfirmacaoExclusao(null);
+                    }}
+                >
+                    <div
+                        className="gestao-modal-card"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="modalExclusaoTitulo"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="gestao-modal-head">
+                            <span className="gestao-modal-icon" aria-hidden="true">
+                                <Icon name="trash" size={18} />
+                            </span>
+                            <div>
+                                <h2 id="modalExclusaoTitulo" className="gestao-modal-titulo">
+                                    {confirmacaoExclusao.tipo === 'unica'
+                                        ? 'Remover música do catálogo?'
+                                        : `Remover ${confirmacaoExclusao.ids.length} ${
+                                              confirmacaoExclusao.ids.length === 1 ? 'música' : 'músicas'
+                                          }?`}
+                                </h2>
+                                <p className="gestao-modal-desc">
+                                    {confirmacaoExclusao.tipo === 'unica' ? (
+                                        <>
+                                            Tem certeza que deseja remover{' '}
+                                            <strong>{confirmacaoExclusao.musica.titulo}</strong> do acervo? Você
+                                            poderá reimportá-la do Spotify novamente se precisar.
+                                        </>
+                                    ) : (
+                                        <>
+                                            As músicas selecionadas serão removidas do catálogo público. Você
+                                            poderá reimportá-las depois se precisar.
+                                        </>
+                                    )}
+                                </p>
+                            </div>
+                        </div>
+
+                        {confirmacaoExclusao.tipo === 'lote' && confirmacaoExclusao.nomesPreview.length > 0 && (
+                            <ul className="gestao-modal-lista">
+                                {confirmacaoExclusao.nomesPreview.map((nome, idx) => (
+                                    <li key={`${nome}-${idx}`} className="od-truncate">
+                                        {nome}
+                                    </li>
+                                ))}
+                                {confirmacaoExclusao.ids.length > confirmacaoExclusao.nomesPreview.length && (
+                                    <li className="gestao-modal-mais">
+                                        + {confirmacaoExclusao.ids.length - confirmacaoExclusao.nomesPreview.length}{' '}
+                                        outra(s) obra(s)
+                                    </li>
+                                )}
+                            </ul>
+                        )}
+
+                        <div className="gestao-modal-acoes">
+                            <button
+                                type="button"
+                                className="btn-secondary"
+                                disabled={excluindoLote}
+                                onClick={() => setConfirmacaoExclusao(null)}
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="button"
+                                className="btn-danger"
+                                disabled={excluindoLote}
+                                onClick={confirmarExclusao}
+                            >
+                                <Icon name="trash" size={14} />
+                                <span>{excluindoLote ? 'Excluindo...' : 'Confirmar exclusão'}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );
