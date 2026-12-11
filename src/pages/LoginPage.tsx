@@ -10,6 +10,7 @@ interface LoginPageProps {
 
 export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
   const { login } = useAuth();
+  const [nada, setNada] = useState("");
 
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
