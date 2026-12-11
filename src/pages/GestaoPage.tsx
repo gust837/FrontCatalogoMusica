@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "../contexts/AuthContext";
 import type { Genero, Musica } from "../types/musica";
 import { usuarioService } from "../services/usuarioService";
 import { musicaService } from "../services/musicaService";
@@ -23,6 +24,7 @@ export function GestaoPage({
     onRecarregarTudo,
     onNotificar,
 }: GestaoPageProps) {
+    const { usuario: usuarioLogado } = useAuth();
     const [aba, setAba] = useState<AbaGestao>('musicas');
     const [usuarios, setUsuarios] = useState<Usuario[]>([]);
     const [novoGenero, setNovoGenero] = useState('');
@@ -183,9 +185,16 @@ export function GestaoPage({
                                             <td>{u.email}</td>
                                             <td>{u.perfil}</td>
                                             <td>{u.ativo ? 'Ativo' : 'Inativo'}</td>
-                                            <td><button type="button" className="btn-secondary" onClick={() => alternarAtivoUsuario(u)}>
-                                                {u.ativo ? 'Desativar' : 'Ativar'}
-                                            </button>
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    className="btn-secondary"
+                                                    disabled={u.id === usuarioLogado?.id}
+                                                    title={u.id === usuarioLogado?.id ? 'Você não pode desativar sua própria conta' : undefined}
+                                                    onClick={() => alternarAtivoUsuario(u)}
+                                                >
+                                                    {u.ativo ? 'Desativar' : 'Ativar'}
+                                                </button>
                                             </td>
                                         </tr>
                                     ))}

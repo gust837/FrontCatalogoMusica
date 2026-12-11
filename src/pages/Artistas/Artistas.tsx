@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { Musica } from '../../types/musica';
 import '../../styles/artistas.css';
 
@@ -13,39 +14,41 @@ interface ResumoArtista {
 }
 
 export function ArtistasPage({ musicas, onSelecionarArtista }: ArtistasPageProps) {
-  const mapa = new Map<string, ResumoArtista>();
+  const artistas = useMemo(() => {
+    const mapa = new Map<string, ResumoArtista>();
 
-  for (const musica of musicas) {
-    if (musica.artistasDetalhes && musica.artistasDetalhes.length > 0) {
-      for (const art of musica.artistasDetalhes) {
-        const atual = mapa.get(art.nome);
-        if (!atual) {
-          mapa.set(art.nome, {
-            nome: art.nome,
-            imagemUrl: art.imagemUrl,
-            capaFallback: musica.albumCapaUrl,
-          });
-        } else {
-          if (!atual.imagemUrl && art.imagemUrl) atual.imagemUrl = art.imagemUrl;
-          if (!atual.capaFallback && musica.albumCapaUrl) atual.capaFallback = musica.albumCapaUrl;
+    for (const musica of musicas) {
+      if (musica.artistasDetalhes && musica.artistasDetalhes.length > 0) {
+        for (const art of musica.artistasDetalhes) {
+          const atual = mapa.get(art.nome);
+          if (!atual) {
+            mapa.set(art.nome, {
+              nome: art.nome,
+              imagemUrl: art.imagemUrl,
+              capaFallback: musica.albumCapaUrl,
+            });
+          } else {
+            if (!atual.imagemUrl && art.imagemUrl) atual.imagemUrl = art.imagemUrl;
+            if (!atual.capaFallback && musica.albumCapaUrl) atual.capaFallback = musica.albumCapaUrl;
+          }
         }
-      }
-    } else {
-      for (const nomeArtista of musica.artistas) {
-        if (!mapa.has(nomeArtista)) {
-          mapa.set(nomeArtista, {
-            nome: nomeArtista,
-            imagemUrl: null,
-            capaFallback: musica.albumCapaUrl,
-          });
+      } else {
+        for (const nomeArtista of musica.artistas) {
+          if (!mapa.has(nomeArtista)) {
+            mapa.set(nomeArtista, {
+              nome: nomeArtista,
+              imagemUrl: null,
+              capaFallback: musica.albumCapaUrl,
+            });
+          }
         }
       }
     }
-  }
 
-  const artistas = Array.from(mapa.values()).sort((a, b) =>
-    a.nome.localeCompare(b.nome, 'pt-BR')
-  );
+    return Array.from(mapa.values()).sort((a, b) =>
+      a.nome.localeCompare(b.nome, 'pt-BR')
+    );
+  }, [musicas]);
 
   return (
     <section className="section-block">

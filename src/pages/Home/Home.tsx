@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Icon } from '../../components/Icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePlayer } from '../../contexts/PlayerContext';
@@ -40,10 +40,13 @@ export function HomePage({
   const [indiceCarrossel, setIndiceCarrossel] = useState<number>(0);
   const [offsetHistorias, setOffsetHistorias] = useState<number>(0);
 
-  const musicasFiltradas =
-    generoAtivo === 'Todos'
-      ? musicas
-      : musicas.filter((m) => m.generos.some((g) => g.nome === generoAtivo));
+  const musicasFiltradas = useMemo(
+    () =>
+      generoAtivo === 'Todos'
+        ? musicas
+        : musicas.filter((m) => m.generos.some((g) => g.nome === generoAtivo)),
+    [musicas, generoAtivo]
+  );
 
   const totalCarrossel = musicas.length;
   const indiceSeguro =
@@ -88,46 +91,51 @@ export function HomePage({
   const obrasPopulares = musicasFiltradas.slice(0, 8);
 
   // 2. Artistas populares (usando foto real do artista quando disponível)
-  const mapaArtistas = new Map<string, ArtistaPopular>();
-  for (const m of musicasFiltradas) {
-    if (m.artistasDetalhes && m.artistasDetalhes.length > 0) {
-      for (const art of m.artistasDetalhes) {
-        const atual = mapaArtistas.get(art.nome);
-        if (!atual) {
-          mapaArtistas.set(art.nome, {
-            nome: art.nome,
-            imagemUrl: art.imagemUrl,
-            capaFallback: m.albumCapaUrl,
-            contagem: 1,
-          });
-        } else {
-          atual.contagem += 1;
-          if (!atual.imagemUrl && art.imagemUrl) atual.imagemUrl = art.imagemUrl;
-          if (!atual.capaFallback && m.albumCapaUrl) atual.capaFallback = m.albumCapaUrl;
+  const artistasPopulares = useMemo(() => {
+    const mapaArtistas = new Map<string, ArtistaPopular>();
+    for (const m of musicasFiltradas) {
+      if (m.artistasDetalhes && m.artistasDetalhes.length > 0) {
+        for (const art of m.artistasDetalhes) {
+          const atual = mapaArtistas.get(art.nome);
+          if (!atual) {
+            mapaArtistas.set(art.nome, {
+              nome: art.nome,
+              imagemUrl: art.imagemUrl,
+              capaFallback: m.albumCapaUrl,
+              contagem: 1,
+            });
+          } else {
+            atual.contagem += 1;
+            if (!atual.imagemUrl && art.imagemUrl) atual.imagemUrl = art.imagemUrl;
+            if (!atual.capaFallback && m.albumCapaUrl) atual.capaFallback = m.albumCapaUrl;
+          }
         }
-      }
-    } else {
-      for (const nomeArt of m.artistas) {
-        const atual = mapaArtistas.get(nomeArt);
-        if (!atual) {
-          mapaArtistas.set(nomeArt, {
-            nome: nomeArt,
-            imagemUrl: null,
-            capaFallback: m.albumCapaUrl,
-            contagem: 1,
-          });
-        } else {
-          atual.contagem += 1;
+      } else {
+        for (const nomeArt of m.artistas) {
+          const atual = mapaArtistas.get(nomeArt);
+          if (!atual) {
+            mapaArtistas.set(nomeArt, {
+              nome: nomeArt,
+              imagemUrl: null,
+              capaFallback: m.albumCapaUrl,
+              contagem: 1,
+            });
+          } else {
+            atual.contagem += 1;
+          }
         }
       }
     }
-  }
-  const artistasPopulares = Array.from(mapaArtistas.values())
-    .sort((a, b) => b.contagem - a.contagem || a.nome.localeCompare(b.nome, 'pt-BR'))
-    .slice(0, 12);
+    return Array.from(mapaArtistas.values())
+      .sort((a, b) => b.contagem - a.contagem || a.nome.localeCompare(b.nome, 'pt-BR'))
+      .slice(0, 12);
+  }, [musicasFiltradas]);
 
   // 3. Adicionados recentemente (últimos 4 por ID desc)
-  const recentes = [...musicasFiltradas].sort((a, b) => b.id - a.id).slice(0, 4);
+  const recentes = useMemo(
+    () => [...musicasFiltradas].sort((a, b) => b.id - a.id).slice(0, 4),
+    [musicasFiltradas]
+  );
 
   // 4. Histórias & Bastidores (4 por vez, rotacionáveis)
   const poolHistorias = musicasFiltradas;

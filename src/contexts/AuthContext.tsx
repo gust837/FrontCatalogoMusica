@@ -64,6 +64,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    const aoExpirarSessao = () => {
+      setUsuario(null);
+      setFavoritosIds([]);
+    };
+
+    window.addEventListener('auth:expirado', aoExpirarSessao);
+    return () => {
+      window.removeEventListener('auth:expirado', aoExpirarSessao);
+    };
+  }, []);
+
   const login = useCallback(async (email: string, senha: string) => {
     const resposta = await authService.login(email, senha);
     localStorage.setItem(TOKEN_STORAGE_KEY, resposta.token);

@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties, type MouseEvent } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { usePlayer } from "../contexts/PlayerContext";
+import { usePlayer, usePlayerProgress } from "../contexts/PlayerContext";
 import { Icon } from "./Icons";
 import { formatarDuracaoMs, formatarSegundos } from "../utils/formatadores";
 
@@ -31,13 +31,13 @@ export function PlayerBar({ onAbrirLetra, onNotificar, onPedirLogin}: PlayearBar
     const {
         musicaAtual,
         tocando,
-        tempoAtual,
         duracaoSegundos,
         alternarPlayPause,
         irParaTempo,
         versoAnterior,
         proximoVerso,
     } = usePlayer();
+    const { tempoAtual } = usePlayerProgress();
     const {ehFavorita, alternarFavorito} = useAuth();
 
     const alturas = useMemo(

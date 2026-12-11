@@ -1,8 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Icon } from '../components/Icons';
 import { useAuth } from '../contexts/AuthContext';
-import { usePlayer } from '../contexts/PlayerContext';
-import type { Genero, Musica } from '../types/musica';
+import { usePlayer, usePlayerProgress } from '../contexts/PlayerContext';
+import { musicaService } from '../services/musicaService';
+import type { Genero, LetraResposta, Musica } from '../types/musica';
 import { formatarDataAlbum, formatarDuracaoMs } from '../utils/formatadores';
 import '../styles/home.css';
 import '../styles/catalogo.css';
@@ -43,28 +44,55 @@ export function CatalogoPage({
     letraAtual,
     carregandoLetra,
     tocando,
-    indiceVersoAtivo,
     carregandoTraducao,
     selecionarMusica,
     irParaTempo,
     alternarTraducao,
   } = usePlayer();
+  const { indiceVersoAtivo } = usePlayerProgress();
 
   const [generoFiltro, setGeneroFiltro] = useState<string>('Todos');
   const [ordenacao, setOrdenacao] = useState<OrdenacaoCatalogo>('recente');
   const [paginaAtual, setPaginaAtual] = useState<number>(1);
   const [modoLetra, setModoLetra] = useState<'orig' | 'dual'>('orig');
+  const [letraLocalState, setLetraLocalState] = useState<{
+    musicaId: number;
+    dados: LetraResposta | null;
+  } | null>(null);
+  const [carregandoTraducaoLocal, setCarregandoTraducaoLocal] = useState(false);
 
   const musicaDetalhe = musicaInicialId
     ? (musicas.find((m) => m.id === musicaInicialId) ?? null)
     : null;
 
-  // Ao abrir o dossiê de uma música, garante que a letra dela esteja carregada (sem interromper outra música tocando)
+  // Ao abrir o dossiê de uma música:
+  // - se não há outra música tocando, carrega no player normalmente
+  // - se outra música já está tocando, busca apenas a letra localmente para não interromper o áudio
   useEffect(() => {
-    if (musicaDetalhe && musicaAtual?.id !== musicaDetalhe.id) {
-      selecionarMusica(musicaDetalhe, false);
+    if (!musicaDetalhe || musicaAtual?.id === musicaDetalhe.id) {
+      return;
     }
-  }, [musicaDetalhe, musicaAtual?.id, selecionarMusica]);
+
+    if (!tocando) {
+      selecionarMusica(musicaDetalhe, false);
+      return;
+    }
+
+    let cancelado = false;
+    const alvoId = musicaDetalhe.id;
+    musicaService
+      .obterLetra(alvoId)
+      .then((dados) => {
+        if (!cancelado) setLetraLocalState({ musicaId: alvoId, dados });
+      })
+      .catch(() => {
+        if (!cancelado) setLetraLocalState({ musicaId: alvoId, dados: null });
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [musicaDetalhe, musicaAtual?.id, tocando, selecionarMusica]);
 
   async function clicarFavorito(musica: Musica) {
     try {
@@ -87,18 +115,49 @@ export function CatalogoPage({
       setModoLetra('orig');
       return;
     }
-    if (letraAtual?.traducaoPortugues) {
+
+    const ehFaixaDoPlayer = musicaDetalhe && musicaAtual?.id === musicaDetalhe.id;
+    const letraAtiva = ehFaixaDoPlayer
+      ? letraAtual
+      : letraLocalState && musicaDetalhe && letraLocalState.musicaId === musicaDetalhe.id
+        ? letraLocalState.dados
+        : null;
+
+    if (letraAtiva?.traducaoPortugues) {
       setModoLetra('dual');
       return;
     }
-    const res = await alternarTraducao();
-    if (res === 'ok') {
+
+    if (ehFaixaDoPlayer) {
+      const res = await alternarTraducao();
+      if (res === 'ok') {
+        setModoLetra('dual');
+      } else if (res === 'ja-em-portugues') {
+        setModoLetra('orig');
+        onNotificar('Esta letra já está em português.');
+      } else {
+        onNotificar('Não foi possível traduzir esta letra no momento.');
+      }
+      return;
+    }
+
+    if (!letraAtiva) return;
+    setCarregandoTraducaoLocal(true);
+    try {
+      const traducao = await musicaService.obterTraducao(letraAtiva.musicaId);
+      if (!traducao) {
+        setModoLetra('orig');
+        onNotificar('Esta letra já está em português.');
+        return;
+      }
+      setLetraLocalState((prev) =>
+        prev && prev.dados ? { ...prev, dados: { ...prev.dados, traducaoPortugues: traducao } } : prev
+      );
       setModoLetra('dual');
-    } else if (res === 'ja-em-portugues') {
-      setModoLetra('orig');
-      onNotificar('Esta letra já está em português.');
-    } else {
+    } catch {
       onNotificar('Não foi possível traduzir esta letra no momento.');
+    } finally {
+      setCarregandoTraducaoLocal(false);
     }
   }
 
@@ -120,7 +179,18 @@ export function CatalogoPage({
       )
       : [];
 
-    const letraDaFaixa = letraAtual?.musicaId === musicaDetalhe.id ? letraAtual : null;
+    const ehFaixaDoPlayer = musicaAtual?.id === musicaDetalhe.id;
+    const letraDaFaixa = ehFaixaDoPlayer
+      ? letraAtual?.musicaId === musicaDetalhe.id
+        ? letraAtual
+        : null
+      : letraLocalState?.musicaId === musicaDetalhe.id
+        ? letraLocalState.dados
+        : null;
+    const carregandoLetraExibida = ehFaixaDoPlayer
+      ? carregandoLetra
+      : letraLocalState?.musicaId !== musicaDetalhe.id;
+    const carregandoTraducaoExibida = ehFaixaDoPlayer ? carregandoTraducao : carregandoTraducaoLocal;
     const linhasTraducao = letraDaFaixa?.traducaoPortugues
       ? letraDaFaixa.traducaoPortugues.split(/\r?\n/)
       : [];
@@ -263,7 +333,7 @@ export function CatalogoPage({
                         className="lyric-tab-btn"
                         role="tab"
                         aria-selected={modoEfetivo === 'orig'}
-                        disabled={carregandoTraducao}
+                        disabled={carregandoTraducaoExibida}
                         onClick={() => selecionarModoLetra('orig')}
                       >
                         Original
@@ -273,10 +343,10 @@ export function CatalogoPage({
                         className="lyric-tab-btn"
                         role="tab"
                         aria-selected={modoEfetivo === 'dual'}
-                        disabled={carregandoTraducao}
+                        disabled={carregandoTraducaoExibida}
                         onClick={() => selecionarModoLetra('dual')}
                       >
-                        {carregandoTraducao && modoEfetivo !== 'dual'
+                        {carregandoTraducaoExibida && modoEfetivo !== 'dual'
                           ? 'Traduzindo...'
                           : 'Bilíngue'}
                       </button>
@@ -284,7 +354,7 @@ export function CatalogoPage({
                   )}
               </div>
 
-              {carregandoLetra ? (
+              {carregandoLetraExibida ? (
                 <p className="catalogo-letra-aviso">Buscando letra sincronizada...</p>
               ) : !letraDaFaixa ||
                 (!letraDaFaixa.letraOriginal && letraDaFaixa.linhasSincronizadas.length === 0) ? (
@@ -310,7 +380,13 @@ export function CatalogoPage({
                         key={idx}
                         type="button"
                         className={`lyric-line-btn ${ativa ? 'is-active' : ''}`}
-                        onClick={() => irParaTempo(linha.tempoSegundos)}
+                        onClick={() => {
+                          if (musicaAtual?.id === musicaDetalhe.id) {
+                            irParaTempo(linha.tempoSegundos);
+                          } else {
+                            selecionarMusica(musicaDetalhe, true);
+                          }
+                        }}
                       >
                         <span className="lyric-ts">{linha.tempoFormatado}</span>
                         <span className="lyric-line-text">

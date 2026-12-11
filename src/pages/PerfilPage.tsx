@@ -64,13 +64,12 @@ export function PerfilPage({ onAbrirMusica, onNotificar }: PerfilPageProps) {
     if (!usuarioId) return;
 
     favoritoService.listar().then(setFavoritas).catch(() => {});
-    usuarioService.listarAvatares().then(setCategoriaAvatares).catch(() => {});
   }, [usuarioId]);
 
   useEffect(() => {
-    if (!usuarioId || aba !== 'avatares') return;
+    if (!usuarioId || aba !== 'avatares' || categoriaAvatares.length > 0) return;
     usuarioService.listarAvatares().then(setCategoriaAvatares).catch(() => {});
-  }, [usuarioId, aba]);
+  }, [usuarioId, aba, categoriaAvatares.length]);
 
   useEffect(() => {
     return () => {

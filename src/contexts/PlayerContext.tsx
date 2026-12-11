@@ -46,9 +46,7 @@ interface PlayerContextData {
   letraAtual: LetraResposta | null;
   carregandoLetra: boolean;
   tocando: boolean;
-  tempoAtual: number;
   duracaoSegundos: number;
-  indiceVersoAtivo: number;
   mostrarTraducao: boolean;
   carregandoTraducao: boolean;
   recentesIds: number[];
@@ -60,7 +58,13 @@ interface PlayerContextData {
   alternarTraducao: () => Promise<'ja-em-portugues' | 'ok' | 'erro'>;
 }
 
+interface PlayerProgressData {
+  tempoAtual: number;
+  indiceVersoAtivo: number;
+}
+
 const PlayerContext = createContext<PlayerContextData | null>(null);
+const PlayerProgressContext = createContext<PlayerProgressData | null>(null);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [musicaAtual, setMusicaAtual] = useState<Musica | null>(null);
@@ -82,6 +86,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const autoPlayRef = useRef(false);
   const requisicaoLetraIdRef = useRef(0);
+  const tempoAtualRef = useRef(0);
+  const indiceVersoAtivoRef = useRef(-1);
 
   // Carrega o script da YouTube IFrame API uma única vez
   useEffect(() => {
@@ -179,6 +185,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return ativo;
   }, [letraAtual, tempoAtual]);
 
+  useEffect(() => {
+    tempoAtualRef.current = tempoAtual;
+    indiceVersoAtivoRef.current = indiceVersoAtivo;
+  }, [tempoAtual, indiceVersoAtivo]);
+
   const alternarPlayPause = useCallback(() => {
     if (!playerRef.current) return;
     if (tocando) {
@@ -247,22 +258,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const versoAnterior = useCallback(() => {
     const linhas = letraAtual?.linhasSincronizadas ?? [];
     if (!linhas.length) {
-      irParaTempo(Math.max(0, tempoAtual - 10));
+      irParaTempo(Math.max(0, tempoAtualRef.current - 10));
       return;
     }
-    const alvo = Math.max(0, indiceVersoAtivo - 1);
+    const alvo = Math.max(0, indiceVersoAtivoRef.current - 1);
     irParaTempo(linhas[alvo].tempoSegundos);
-  }, [letraAtual, indiceVersoAtivo, tempoAtual, irParaTempo]);
+  }, [letraAtual, irParaTempo]);
 
   const proximoVerso = useCallback(() => {
     const linhas = letraAtual?.linhasSincronizadas ?? [];
     if (!linhas.length) {
-      irParaTempo(Math.min(duracaoSegundos, tempoAtual + 10));
+      irParaTempo(Math.min(duracaoSegundos, tempoAtualRef.current + 10));
       return;
     }
-    const alvo = Math.min(linhas.length - 1, indiceVersoAtivo + 1);
+    const alvo = Math.min(linhas.length - 1, indiceVersoAtivoRef.current + 1);
     irParaTempo(linhas[alvo].tempoSegundos);
-  }, [letraAtual, indiceVersoAtivo, tempoAtual, duracaoSegundos, irParaTempo]);
+  }, [letraAtual, duracaoSegundos, irParaTempo]);
 
   const alternarTraducao = useCallback(async (): Promise<'ja-em-portugues' | 'ok' | 'erro'> => {
     if (!letraAtual) return 'erro';
@@ -291,36 +302,59 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [letraAtual, mostrarTraducao]);
 
-  return (
-    <PlayerContext.Provider
-      value={{
-        musicaAtual,
-        letraAtual,
-        carregandoLetra,
-        tocando,
-        tempoAtual,
-        duracaoSegundos,
-        indiceVersoAtivo,
-        mostrarTraducao,
-        carregandoTraducao,
-        recentesIds,
-        selecionarMusica,
-        alternarPlayPause,
-        irParaTempo,
-        versoAnterior,
-        proximoVerso,
-        alternarTraducao,
-      }}
-    >
-      {children}
+  const playerValue = useMemo<PlayerContextData>(
+    () => ({
+      musicaAtual,
+      letraAtual,
+      carregandoLetra,
+      tocando,
+      duracaoSegundos,
+      mostrarTraducao,
+      carregandoTraducao,
+      recentesIds,
+      selecionarMusica,
+      alternarPlayPause,
+      irParaTempo,
+      versoAnterior,
+      proximoVerso,
+      alternarTraducao,
+    }),
+    [
+      musicaAtual,
+      letraAtual,
+      carregandoLetra,
+      tocando,
+      duracaoSegundos,
+      mostrarTraducao,
+      carregandoTraducao,
+      recentesIds,
+      selecionarMusica,
+      alternarPlayPause,
+      irParaTempo,
+      versoAnterior,
+      proximoVerso,
+      alternarTraducao,
+    ]
+  );
 
-      {/* Container oculto do YouTube IFrame Player */}
-      <div
-        aria-hidden="true"
-        style={{ position: 'fixed', width: 1, height: 1, opacity: 0, pointerEvents: 'none', bottom: 0, left: 0 }}
-      >
-        <div id="yt-hidden-player" />
-      </div>
+  const progressValue = useMemo<PlayerProgressData>(
+    () => ({ tempoAtual, indiceVersoAtivo }),
+    [tempoAtual, indiceVersoAtivo]
+  );
+
+  return (
+    <PlayerContext.Provider value={playerValue}>
+      <PlayerProgressContext.Provider value={progressValue}>
+        {children}
+
+        {/* Container oculto do YouTube IFrame Player */}
+        <div
+          aria-hidden="true"
+          style={{ position: 'fixed', width: 1, height: 1, opacity: 0, pointerEvents: 'none', bottom: 0, left: 0 }}
+        >
+          <div id="yt-hidden-player" />
+        </div>
+      </PlayerProgressContext.Provider>
     </PlayerContext.Provider>
   );
 }
@@ -329,5 +363,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 export function usePlayer(): PlayerContextData {
   const ctx = useContext(PlayerContext);
   if (!ctx) throw new Error('usePlayer deve ser usado dentro de <PlayerProvider>.');
+  return ctx;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function usePlayerProgress(): PlayerProgressData {
+  const ctx = useContext(PlayerProgressContext);
+  if (!ctx) throw new Error('usePlayerProgress deve ser usado dentro de <PlayerProvider>.');
   return ctx;
 }
