@@ -79,8 +79,9 @@ export function ImportarPage({
             setDescricao('');
             setIdsGeneros([]);
             onNotificar(`"${selecionada.titulo}" importada para o catálogo!`);
-        }catch{
-            onNotificar('Não foi possível importar (talvez essa música já esteja no catálogo).');
+        }catch(err: unknown){
+            const msgApi = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+            onNotificar(msgApi || 'Não foi possível importar (talvez essa música já esteja no catálogo).');
         }finally{
             setImportando(false);
         }
@@ -108,8 +109,13 @@ export function ImportarPage({
                         </div>
                     ): (
                         resultados.map((item) => {
+                            const tituloNorm = item.titulo.trim().toLowerCase();
+                            const artistaPrincipalNorm = (item.artistas.split(',')[0] ?? '').trim().toLowerCase();
                             const jaNoCatalogo = musicasExistentes.some(
-                                (m) => m.spotifyId === item.spotifyTrackId
+                                (m) =>
+                                    m.spotifyId === item.spotifyTrackId ||
+                                    (m.titulo.trim().toLowerCase() === tituloNorm &&
+                                        (m.artistas[0] ?? '').trim().toLowerCase() === artistaPrincipalNorm)
                             );
                             const ativa = selecionada?.spotifyTrackId === item.spotifyTrackId;
 
