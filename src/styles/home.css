@@ -143,6 +143,20 @@
   filter: brightness(0.75);
 }
 
+.cf-card[data-offset="-3"] {
+  z-index: 1;
+  transform: translateX(-138%) scale(0.54) rotateY(34deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cf-card[data-offset="3"] {
+  z-index: 1;
+  transform: translateX(138%) scale(0.54) rotateY(-34deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
 .cf-card-scrim {
   position: absolute;
   left: 0;

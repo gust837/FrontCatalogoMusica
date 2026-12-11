@@ -95,13 +95,15 @@ export function HomePage({
   }
 
   const offsetsVisiveis =
-    totalCarrossel >= 5
-      ? [-2, -1, 0, 1, 2]
-      : totalCarrossel >= 3
-        ? [-1, 0, 1]
-        : totalCarrossel > 0
-          ? [0]
-          : [];
+    totalCarrossel >= 7
+      ? [-3, -2, -1, 0, 1, 2, 3]
+      : totalCarrossel >= 5
+        ? [-2, -1, 0, 1, 2]
+        : totalCarrossel >= 3
+          ? [-1, 0, 1]
+          : totalCarrossel > 0
+            ? [0]
+            : [];
 
   const musicaCentral = totalCarrossel > 0 ? musicas[indiceSeguro] : null;
   const sufixoGenero = generoAtivo !== 'Todos' ? ` · ${generoAtivo}` : '';
@@ -200,7 +202,7 @@ export function HomePage({
 
                   return (
                     <div
-                      key={`${m.id}-${off}`}
+                      key={m.id}
                       className="cf-card"
                       data-offset={off}
                       role="button"
