@@ -38,6 +38,13 @@ export const musicaService = {
         return data;
      },
 
+     async obterAudioAlternativo(musicaId: number, excluirIds: string[]): Promise<string[]> {
+        const {data} = await api.get<{youtubeCandidatos: string[]}>(`/Musica/${musicaId}/audio-alternativo`, {
+            params: { excluir: excluirIds.join(',') },
+        });
+        return data.youtubeCandidatos ?? [];
+     },
+
      async obterTraducao(musicaId: number): Promise<string | null> {
         const {data} = await api.get<{traducaoPortugues: string | null}>(`/Musica/${musicaId}/traducao`);
         return data.traducaoPortugues;

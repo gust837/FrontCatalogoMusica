@@ -90,6 +90,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const requisicaoLetraIdRef = useRef(0);
   const tempoAtualRef = useRef(0);
   const indiceVersoAtivoRef = useRef(-1);
+  const idsFalhosRef = useRef<string[]>([]);
+  const jaBuscouAlternativoRef = useRef(false);
 
   // Carrega o script da YouTube IFrame API uma única vez
   useEffect(() => {
@@ -154,8 +156,42 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             if (e.data === 0) setTempoAtual(0);
           },
           onError: (e) => {
-            console.warn('[Player YouTube] Erro ao reproduzir vídeo:', videoId, 'código:', e.data);
+            console.warn('[Player YouTube] Vídeo indisponível para embed:', videoId, 'código:', e.data);
             setTocando(false);
+
+            if (!idsFalhosRef.current.includes(videoId)) {
+              idsFalhosRef.current.push(videoId);
+            }
+
+            const candidatosLocais = (letraAtual?.youtubeCandidatos ?? []).filter(
+              (id) => id && !idsFalhosRef.current.includes(id)
+            );
+
+            if (candidatosLocais.length > 0) {
+              const proximoId = candidatosLocais[0];
+              setLetraAtual((prev) =>
+                prev ? { ...prev, youtubeVideoId: proximoId, youtubeCandidatos: candidatosLocais } : null
+              );
+              return;
+            }
+
+            const musicaIdAtual = letraAtual?.musicaId;
+            if (musicaIdAtual && !jaBuscouAlternativoRef.current) {
+              jaBuscouAlternativoRef.current = true;
+              musicaService
+                .obterAudioAlternativo(musicaIdAtual, idsFalhosRef.current)
+                .then((novos) => {
+                  const validos = novos.filter((id) => id && !idsFalhosRef.current.includes(id));
+                  if (validos.length > 0) {
+                    setLetraAtual((prev) =>
+                      prev && prev.musicaId === musicaIdAtual
+                        ? { ...prev, youtubeVideoId: validos[0], youtubeCandidatos: validos }
+                        : prev
+                    );
+                  }
+                })
+                .catch(() => {});
+            }
           },
         },
       });
@@ -170,7 +206,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => {
       destruirPlayer();
     };
-  }, [letraAtual?.youtubeVideoId]);
+  }, [letraAtual?.youtubeVideoId, letraAtual?.musicaId, letraAtual?.youtubeCandidatos]);
 
   // Atualiza tempoAtual periodicamente enquanto a música está tocando
   useEffect(() => {
@@ -237,6 +273,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       const reqId = ++requisicaoLetraIdRef.current;
       autoPlayRef.current = iniciarAutomatico;
+      idsFalhosRef.current = [];
+      jaBuscouAlternativoRef.current = false;
       setMusicaAtual(musica);
       setLetraAtual(null);
       setMostrarTraducao(false);

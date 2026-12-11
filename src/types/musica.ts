@@ -42,6 +42,7 @@ export interface LetraResposta{
     titulo: string;
     artista: string;
     youtubeVideoId: string | null;
+    youtubeCandidatos?: string[];
     temSincronia: boolean;
     letraOriginal: string | null;
     traducaoPortugues: string | null;
