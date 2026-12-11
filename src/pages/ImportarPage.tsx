@@ -80,8 +80,32 @@ export function ImportarPage({
             setIdsGeneros([]);
             onNotificar(`"${selecionada.titulo}" importada para o catálogo!`);
         }catch(err: unknown){
-            const msgApi = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
-            onNotificar(msgApi || 'Não foi possível importar (talvez essa música já esteja no catálogo).');
+            const axiosErr = err as {
+                response?: {
+                    status?: number;
+                    data?: {
+                        mensagem?: string;
+                        title?: string;
+                        errors?: Record<string, string[]>;
+                    };
+                };
+            };
+            const data = axiosErr?.response?.data;
+            const primeiroErroValidacao = data?.errors
+                ? Object.values(data.errors).flat().find(Boolean)
+                : undefined;
+
+            if (data?.mensagem) {
+                onNotificar(data.mensagem);
+            } else if (primeiroErroValidacao) {
+                onNotificar(primeiroErroValidacao);
+            } else if (axiosErr?.response?.status === 401 || axiosErr?.response?.status === 403) {
+                onNotificar('Sessão expirada ou sem permissão de ADMIN. Faça login novamente.');
+            } else if (axiosErr?.response?.status) {
+                onNotificar(`Erro ${axiosErr.response.status} ao importar a música.${data?.title ? ` (${data.title})` : ''}`);
+            } else {
+                onNotificar('Não foi possível conectar à API para importar a música.');
+            }
         }finally{
             setImportando(false);
         }
@@ -180,10 +204,23 @@ export function ImportarPage({
                             </div>
 
                             <div className="od-field">
-                                <label htmlFor="importDescricao" className="field-label">
-                                    História &amp; Curiosidades *
-                                </label>
-                                <textarea id="importDescricao" className="textarea-input" placeholder="Conte a história de gravação, curiosidades e qual faixa do álbum ela é..." value={descricao} onChange={(e) => setDescricao(e.target.value)} required/>
+                                <div className="importar-generos-header">
+                                    <label htmlFor="importDescricao" className="field-label">
+                                        História &amp; Curiosidades *
+                                    </label>
+                                    <span className="mono-tag">
+                                        {descricao.length}/1000
+                                    </span>
+                                </div>
+                                <textarea
+                                    id="importDescricao"
+                                    className="textarea-input"
+                                    maxLength={1000}
+                                    placeholder="Conte a história de gravação, curiosidades e qual faixa do álbum ela é..."
+                                    value={descricao}
+                                    onChange={(e) => setDescricao(e.target.value)}
+                                    required
+                                />
                             </div>
 
                             <button type="submit" className="btn-primary" disabled={importando}>
