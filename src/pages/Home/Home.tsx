@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { GenreStrip } from '../../components/GenreStrip';
 import { Icon } from '../../components/Icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -39,6 +39,7 @@ export function HomePage({
 
   const [generoAtivo, setGeneroAtivo] = useState<string>('Todos');
   const [indiceCarrossel, setIndiceCarrossel] = useState<number>(0);
+  const [pausarCarrossel, setPausarCarrossel] = useState<boolean>(false);
   const [offsetHistorias, setOffsetHistorias] = useState<number>(0);
   const obrasRailRef = useRef<HTMLDivElement | null>(null);
   const artistasRailRef = useRef<HTMLDivElement | null>(null);
@@ -63,6 +64,14 @@ export function HomePage({
     totalCarrossel > 0
       ? ((indiceCarrossel % totalCarrossel) + totalCarrossel) % totalCarrossel
       : 0;
+
+  useEffect(() => {
+    if (pausarCarrossel || totalCarrossel <= 1) return;
+    const timer = window.setInterval(() => {
+      setIndiceCarrossel((atual) => (atual + 1) % totalCarrossel);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [pausarCarrossel, totalCarrossel]);
 
   function moverCarrossel(direcao: number) {
     if (totalCarrossel === 0) return;
@@ -159,7 +168,12 @@ export function HomePage({
   return (
     <div className="od-stack" style={{ '--od-gap': '28px' } as CSSProperties}>
       {/* CARROSSEL EM PROFUNDIDADE (COVERFLOW — INDEPENDENTE DO FILTRO) */}
-      <section className="coverflow-section" aria-label="Destaques do acervo">
+      <section
+        className="coverflow-section"
+        aria-label="Destaques do acervo"
+        onMouseEnter={() => setPausarCarrossel(true)}
+        onMouseLeave={() => setPausarCarrossel(false)}
+      >
         {totalCarrossel === 0 ? (
           <div className="empty-state">
             <p>Nenhuma música cadastrada no acervo ainda.</p>
@@ -232,7 +246,7 @@ export function HomePage({
             </div>
 
             {musicaCentral && (
-              <div className="cf-curiosidade-card">
+              <div key={musicaCentral.id} className="cf-curiosidade-card">
                 <div className="cf-curiosidade-topo">
                   <div className="od-cluster">
                     {musicaCentral.generos.map((g) => (

@@ -280,3 +280,10 @@ button { cursor: pointer; }
   object-fit: cover;
   background-color: var(--bg-inset);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -598,6 +598,15 @@ body.is-scrolled .floating-search-dock {
   background-color: var(--accent-secondary);
 }
 
+@keyframes wavePulse {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.35); }
+}
+
+.waveform-rail.is-playing .wave-bar.is-head {
+  animation: wavePulse 650ms ease-in-out infinite;
+}
+
 .player-right {
   display: flex;
   align-items: center;
@@ -628,6 +637,7 @@ body.is-scrolled .floating-search-dock {
   font-size: 0.86rem;
   font-weight: 500;
   box-shadow: var(--shadow-card);
+  animation: toastSubirESair 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* ==========================================================================
@@ -667,5 +677,27 @@ body.is-scrolled .floating-search-dock {
     right: 14px;
     bottom: 12px;
     max-width: 620px;
+  }
+}
+
+@keyframes toastSubirESair{
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96); 
+  }
+
+  10% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  88% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100%{
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
   }
 }
