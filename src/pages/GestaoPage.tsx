@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { usePlayer } from "../contexts/PlayerContext";
 import type { Genero, Musica } from "../types/musica";
 import { usuarioService } from "../services/usuarioService";
 import { musicaService } from "../services/musicaService";
@@ -27,6 +28,7 @@ export function GestaoPage({
     onNotificar,
 }: GestaoPageProps) {
     const { usuario: usuarioLogado } = useAuth();
+    const { limparSeEstiverTocando } = usePlayer();
     const [aba, setAba] = useState<AbaGestao>('musicas');
     const [usuarios, setUsuarios] = useState<Usuario[]>([]);
     const [novoGenero, setNovoGenero] = useState('');
@@ -159,6 +161,7 @@ export function GestaoPage({
             if (confirmacaoExclusao.tipo === 'unica') {
                 const { musica } = confirmacaoExclusao;
                 await musicaService.excluir(musica.id);
+                limparSeEstiverTocando([musica.id]);
                 setSelecionadasIds((atual) => atual.filter((id) => id !== musica.id));
                 const novaPagina =
                     itensMusicas.length <= 1 && paginaSegura > 1 ? paginaSegura - 1 : paginaSegura;
@@ -170,6 +173,7 @@ export function GestaoPage({
                 onNotificar(`"${musica.titulo}" removida do catálogo.`);
             } else {
                 const removidas = await musicaService.excluirEmLote(confirmacaoExclusao.ids);
+                limparSeEstiverTocando(confirmacaoExclusao.ids);
                 setSelecionadasIds([]);
                 const novaPagina =
                     itensMusicas.length <= removidas && paginaSegura > 1 ? paginaSegura - 1 : paginaSegura;

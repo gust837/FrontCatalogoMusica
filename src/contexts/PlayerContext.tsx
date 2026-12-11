@@ -57,6 +57,7 @@ interface PlayerContextData {
   versoAnterior: () => void;
   proximoVerso: () => void;
   alternarTraducao: () => Promise<'ja-em-portugues' | 'ok' | 'erro'>;
+  limparSeEstiverTocando: (musicaIds: number[]) => void;
 }
 
 interface PlayerProgressData {
@@ -358,6 +359,46 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [letraAtual, mostrarTraducao]);
 
+  const limparSeEstiverTocando = useCallback(
+    (musicaIds: number[]) => {
+      if (musicaIds.length === 0) return;
+
+      setRecentesIds((prev) => {
+        const filtrados = prev.filter((id) => !musicaIds.includes(id));
+        try {
+          localStorage.setItem('acervo_recentes', JSON.stringify(filtrados));
+        } catch {
+          // ignora erro de storage
+        }
+        return filtrados;
+      });
+
+      if (musicaAtual && musicaIds.includes(musicaAtual.id)) {
+        requisicaoLetraIdRef.current++;
+        autoPlayRef.current = false;
+        if (playerRef.current) {
+          try {
+            playerRef.current.pauseVideo();
+            playerRef.current.destroy();
+          } catch {
+            // ignora erro ao destruir player
+          }
+          playerRef.current = null;
+        }
+        if (playerContainerRef.current) {
+          playerContainerRef.current.innerHTML = '';
+        }
+        setMusicaAtual(null);
+        setLetraAtual(null);
+        setTocando(false);
+        setTempoAtual(0);
+        setMostrarTraducao(false);
+        setCarregandoLetra(false);
+      }
+    },
+    [musicaAtual]
+  );
+
   const playerValue = useMemo<PlayerContextData>(
     () => ({
       musicaAtual,
@@ -374,6 +415,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       versoAnterior,
       proximoVerso,
       alternarTraducao,
+      limparSeEstiverTocando,
     }),
     [
       musicaAtual,
@@ -390,6 +432,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       versoAnterior,
       proximoVerso,
       alternarTraducao,
+      limparSeEstiverTocando,
     ]
   );
 
