@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { GenreStrip } from '../../components/GenreStrip';
 import { Icon } from '../../components/Icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,6 +40,15 @@ export function HomePage({
   const [generoAtivo, setGeneroAtivo] = useState<string>('Todos');
   const [indiceCarrossel, setIndiceCarrossel] = useState<number>(0);
   const [offsetHistorias, setOffsetHistorias] = useState<number>(0);
+  const obrasRailRef = useRef<HTMLDivElement | null>(null);
+  const artistasRailRef = useRef<HTMLDivElement | null>(null);
+
+  function rolarTrilho(ref: { current: HTMLDivElement | null }, direcao: -1 | 1) {
+    const el = ref.current;
+    if (!el) return;
+    const passo = Math.max(260, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({ left: direcao * passo, behavior: 'smooth' });
+  }
 
   const musicasFiltradas = useMemo(
     () =>
@@ -305,9 +314,29 @@ export function HomePage({
                   As faixas mais consultadas para ficha técnica e letra sincronizada.
                 </p>
               </div>
+              {obrasPopulares.length > 4 && (
+                <div className="od-row" style={{ '--od-gap': '6px' } as CSSProperties}>
+                  <button
+                    type="button"
+                    className="mini-arrow-btn"
+                    aria-label="Obras anteriores"
+                    onClick={() => rolarTrilho(obrasRailRef, -1)}
+                  >
+                    <Icon name="chevron-left" size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-arrow-btn"
+                    aria-label="Próximas obras"
+                    onClick={() => rolarTrilho(obrasRailRef, 1)}
+                  >
+                    <Icon name="chevron-right" size={15} />
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="popular-rail">
+            <div ref={obrasRailRef} className="home-songs-rail">
               {obrasPopulares.map((m) => {
                 const favorita = ehFavorita(m.id);
                 const tocandoEsta = musicaAtual?.id === m.id && tocando;
@@ -379,9 +408,29 @@ export function HomePage({
                   Clique em um artista para abrir suas obras no catálogo.
                 </p>
               </div>
+              {artistasPopulares.length > 6 && (
+                <div className="od-row" style={{ '--od-gap': '6px' } as CSSProperties}>
+                  <button
+                    type="button"
+                    className="mini-arrow-btn"
+                    aria-label="Artistas anteriores"
+                    onClick={() => rolarTrilho(artistasRailRef, -1)}
+                  >
+                    <Icon name="chevron-left" size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-arrow-btn"
+                    aria-label="Próximos artistas"
+                    onClick={() => rolarTrilho(artistasRailRef, 1)}
+                  >
+                    <Icon name="chevron-right" size={15} />
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="home-artists-grid">
+            <div ref={artistasRailRef} className="home-artists-rail">
               {artistasPopulares.map((art) => {
                 const foto = art.imagemUrl || art.capaFallback || CAPA_FALLBACK;
                 return (

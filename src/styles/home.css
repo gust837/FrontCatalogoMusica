@@ -332,55 +332,54 @@
   }
 }
 
-/* Obras populares (4 colunas no desktop: fecha exato 8 na Home e 12 no Catálogo) */
+/* Obras populares (grade no Catálogo com tamanho original) */
 .popular-rail {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
   gap: 24px;
 }
 
-@media (max-width: 1120px) {
-  .popular-rail {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
-  }
+/* Trilho horizontal em 1 linha na Home (mantém o tamanho original dos cards, sem buraco vazio) */
+.home-songs-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 236px;
+  gap: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 2px 10px;
+  scroll-snap-type: x proximity;
 }
 
-@media (max-width: 760px) {
-  .popular-rail {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
+.home-songs-rail::-webkit-scrollbar,
+.home-artists-rail::-webkit-scrollbar {
+  display: none;
 }
 
-@media (max-width: 480px) {
-  .popular-rail {
-    grid-template-columns: 1fr;
-  }
+.home-songs-rail > *,
+.home-artists-rail > * {
+  scroll-snap-align: start;
 }
 
-/* Artistas populares na Home (6 colunas no desktop: fecha exato 2 linhas de 6 = 12 artistas) */
-.home-section .artists-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 18px;
+.home-artists-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 148px;
+  gap: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 2px 10px;
+  scroll-snap-type: x proximity;
 }
 
-@media (max-width: 1080px) {
-  .home-section .artists-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  .home-section .artists-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (max-width: 640px) {
+  .home-songs-rail {
+    grid-auto-columns: 210px;
     gap: 14px;
   }
-}
-
-@media (max-width: 480px) {
-  .home-section .artists-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .home-artists-rail {
+    grid-auto-columns: 124px;
+    gap: 12px;
   }
 }
 
