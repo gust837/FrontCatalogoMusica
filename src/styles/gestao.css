@@ -35,6 +35,27 @@
   flex: 1 1 240px;
 }
 
+.gestao-form-usuario {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.gestao-form-usuario-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(170px, 1fr)) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .gestao-form-usuario-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .gestao-tabela-wrap {
   overflow-x: auto;
 }

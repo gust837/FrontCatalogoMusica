@@ -32,6 +32,10 @@ export function GestaoPage({
     const [aba, setAba] = useState<AbaGestao>('musicas');
     const [usuarios, setUsuarios] = useState<Usuario[]>([]);
     const [novoGenero, setNovoGenero] = useState('');
+    const [novoUsuarioNome, setNovoUsuarioNome] = useState('');
+    const [novoUsuarioEmail, setNovoUsuarioEmail] = useState('');
+    const [novoUsuarioSenha, setNovoUsuarioSenha] = useState('');
+    const [cadastrandoUsuario, setCadastrandoUsuario] = useState(false);
 
     // Paginação real no servidor + busca + seleção em lote na aba Músicas
     const [buscaMusica, setBuscaMusica] = useState('');
@@ -205,6 +209,39 @@ export function GestaoPage({
             onNotificar('Gênero cadastrado com sucesso!');
         } catch {
             onNotificar('Não foi possível cadastrar (talvez já tenha um genero com esse nome).');
+        }
+    }
+
+    async function cadastrarUsuario(e: FormEvent) {
+        e.preventDefault();
+        const nomeLimpo = novoUsuarioNome.trim();
+        const emailLimpo = novoUsuarioEmail.trim();
+        const senhaLimpa = novoUsuarioSenha.trim();
+
+        if (!nomeLimpo || !emailLimpo) return;
+        if (senhaLimpa.length < 8) {
+            onNotificar('A senha inicial deve ter no mínimo 8 caracteres.');
+            return;
+        }
+
+        setCadastrandoUsuario(true);
+        try {
+            await usuarioService.cadastrarPorAdmin({
+                nome: nomeLimpo,
+                email: emailLimpo,
+                senha: senhaLimpa,
+            });
+            setNovoUsuarioNome('');
+            setNovoUsuarioEmail('');
+            setNovoUsuarioSenha('');
+            const atualizados = await usuarioService.listarTodos();
+            setUsuarios(atualizados);
+            onNotificar(`Usuário "${nomeLimpo}" cadastrado com perfil USER!`);
+        } catch (err: unknown) {
+            const msgApi = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+            onNotificar(msgApi || 'Não foi possível cadastrar o usuário.');
+        } finally {
+            setCadastrandoUsuario(false);
         }
     }
 
@@ -408,6 +445,43 @@ export function GestaoPage({
 
             {aba === 'usuarios' && (
                 <section className="surface-card gestao-card">
+                    <form className="gestao-form-usuario" onSubmit={cadastrarUsuario}>
+                        <div className="gestao-form-usuario-grid">
+                            <input
+                                type="text"
+                                className="text-input"
+                                placeholder="Nome completo *"
+                                value={novoUsuarioNome}
+                                onChange={(e) => setNovoUsuarioNome(e.target.value)}
+                                required
+                            />
+                            <input
+                                type="email"
+                                className="text-input"
+                                placeholder="E-mail *"
+                                value={novoUsuarioEmail}
+                                onChange={(e) => setNovoUsuarioEmail(e.target.value)}
+                                required
+                            />
+                            <input
+                                type="password"
+                                className="text-input"
+                                placeholder="Senha inicial (mín. 8 caracteres) *"
+                                minLength={8}
+                                value={novoUsuarioSenha}
+                                onChange={(e) => setNovoUsuarioSenha(e.target.value)}
+                                required
+                            />
+                            <button type="submit" className="btn-primary" disabled={cadastrandoUsuario}>
+                                <Icon name="plus" size={15} />
+                                <span>{cadastrandoUsuario ? 'Cadastrando...' : 'Cadastrar usuário'}</span>
+                            </button>
+                        </div>
+                        <p className="gestao-subtitulo">
+                            Novas contas são criadas exclusivamente com perfil <strong>USER</strong> e não podem ser promovidas para ADMIN.
+                        </p>
+                    </form>
+
                     <div className="gestao-tabela-wrap">
                         <table className="gestao-tabela">
                             <thead>

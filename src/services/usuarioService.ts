@@ -44,6 +44,17 @@ export const usuarioService = {
         return data;
     },
 
+    async cadastrarPorAdmin(payload: { nome: string; email: string; senha: string }): Promise<Usuario>{
+        const {data} = await api.post<Usuario>('/Usuario', {
+            nome: payload.nome,
+            email: payload.email,
+            senha: payload.senha,
+            perfil: 'USER',
+            ativo: true,
+        });
+        return data;
+    },
+
     async atualizarPorAdmin(id:number, payload: {nome: string; email: string; perfil: 'ADMIN' | 'USER'; ativo: boolean; senha?: string}): Promise<void>{
         await api.put(`/Usuario/${id}`, payload);
     },
