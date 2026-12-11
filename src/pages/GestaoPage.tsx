@@ -460,7 +460,7 @@ export function GestaoPage({
                             <span className="gestao-modal-icon" aria-hidden="true">
                                 <Icon name="trash" size={18} />
                             </span>
-                            <div>
+                            <div className="gestao-modal-copy">
                                 <h2 id="modalExclusaoTitulo" className="gestao-modal-titulo">
                                     {confirmacaoExclusao.tipo === 'unica'
                                         ? 'Remover música do catálogo?'
@@ -483,6 +483,15 @@ export function GestaoPage({
                                     )}
                                 </p>
                             </div>
+                            <button
+                                type="button"
+                                className="mini-arrow-btn gestao-modal-close"
+                                aria-label="Fechar modal"
+                                disabled={excluindoLote}
+                                onClick={() => setConfirmacaoExclusao(null)}
+                            >
+                                <Icon name="close" size={15} />
+                            </button>
                         </div>
 
                         {confirmacaoExclusao.tipo === 'lote' && confirmacaoExclusao.nomesPreview.length > 0 && (

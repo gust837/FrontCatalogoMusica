@@ -116,12 +116,23 @@
   gap: 8px;
 }
 
+@keyframes gestaoModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .gestao-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background-color: rgba(15, 23, 42, 0.52);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -130,15 +141,16 @@
 
 .gestao-modal-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 18px;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
-  padding: 22px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
+  animation: gestaoModalIn 180ms var(--ease) both;
 }
 
 .gestao-modal-head {
@@ -147,12 +159,23 @@
   gap: 14px;
 }
 
+.gestao-modal-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gestao-modal-close {
+  margin-top: -2px;
+  margin-right: -2px;
+}
+
 .gestao-modal-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background-color: rgba(220, 38, 38, 0.12);
-  color: #DC2626;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background-color: var(--danger-soft);
+  border: 1px solid rgba(185, 28, 28, 0.18);
+  color: var(--danger);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -161,36 +184,44 @@
 
 .gestao-modal-titulo {
   font-family: var(--font-display);
-  font-size: 1.06rem;
+  font-size: 1.08rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text-main);
   margin: 0 0 6px;
 }
 
 .gestao-modal-desc {
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
   line-height: 1.5;
   margin: 0;
 }
 
+.gestao-modal-desc strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
 .gestao-modal-lista {
   margin: 0;
-  padding: 10px 14px;
+  padding: 12px 14px;
   list-style: none;
   background-color: var(--bg-inset);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
+  font-weight: 500;
   color: var(--text-main);
 }
 
 .gestao-modal-mais {
   color: var(--text-muted);
   font-size: 0.8rem;
+  font-weight: 400;
 }
 
 .gestao-modal-acoes {
@@ -198,4 +229,6 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
 }
