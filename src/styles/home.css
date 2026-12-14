@@ -778,9 +778,22 @@
     grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
     gap: 14px;
   }
+  .recent-song-card {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .recent-actions {
+    margin-left: auto;
+  }
   .recent-cover-btn {
     width: 54px;
     height: 54px;
+  }
+  .cf-curiosidade-card {
+    padding: 14px 16px;
+  }
+  .cf-curiosidade-topo .od-row {
+    flex-wrap: wrap;
   }
   .story-card {
     padding: 16px;

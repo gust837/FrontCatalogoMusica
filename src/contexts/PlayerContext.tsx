@@ -19,7 +19,7 @@ declare global {
         config: {
           height: string;
           width: string;
-          videoId: string;
+          videoId?: string;
           playerVars?: Record<string, number | string>;
           events?: {
             onReady?: (e: { target: YTPlayerInstance }) => void;
@@ -36,6 +36,11 @@ declare global {
 interface YTPlayerInstance {
   playVideo: () => void;
   pauseVideo: () => void;
+  stopVideo: () => void;
+  loadVideoById: (videoId: string) => void;
+  cueVideoById: (videoId: string) => void;
+  mute: () => void;
+  unMute: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   getCurrentTime: () => number;
   getDuration: () => number;
@@ -87,6 +92,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
+  const playerReadyRef = useRef(false);
+  const videoPendenteRef = useRef<{ videoId: string; iniciarAutomatico: boolean } | null>(null);
+  const videoAtualIdRef = useRef<string | null>(null);
+  const desbloqueandoAudioRef = useRef(false);
+  const letraAtualRef = useRef<LetraResposta | null>(null);
+  const letraCacheRef = useRef<Map<number, LetraResposta>>(new Map());
   const autoPlayRef = useRef(false);
   const requisicaoLetraIdRef = useRef(0);
   const tempoAtualRef = useRef(0);
@@ -94,69 +105,83 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const idsFalhosRef = useRef<string[]>([]);
   const jaBuscouAlternativoRef = useRef(false);
 
-  // Carrega o script da YouTube IFrame API uma única vez
   useEffect(() => {
-    if (!window.YT && !document.getElementById('yt-iframe-script')) {
-      const tag = document.createElement('script');
-      tag.id = 'yt-iframe-script';
-      tag.src = 'https://www.youtube.com/iframe_api';
-      document.body.appendChild(tag);
-    }
-  }, []);
+    letraAtualRef.current = letraAtual;
+  }, [letraAtual]);
 
-  // Recria (ou destrói) o player oculto sempre que mudar o youtubeVideoId
-  useEffect(() => {
-    const destruirPlayer = () => {
-      if (playerRef.current) {
-        try {
-          playerRef.current.destroy();
-        } catch {
-          // ignora caso já tenha sido destruído
-        }
-        playerRef.current = null;
-      }
-      if (playerContainerRef.current) {
-        playerContainerRef.current.innerHTML = '';
-      }
-    };
+  const carregarNoPlayer = useCallback((videoId: string, iniciarAutomatico: boolean) => {
+    videoAtualIdRef.current = videoId;
+    desbloqueandoAudioRef.current = false;
 
-    const videoId = letraAtual?.youtubeVideoId;
-    if (!videoId) {
-      destruirPlayer();
+    if (!playerRef.current || !playerReadyRef.current) {
+      videoPendenteRef.current = { videoId, iniciarAutomatico };
       return;
     }
 
-    const montarPlayer = () => {
-      destruirPlayer();
+    videoPendenteRef.current = null;
+    try {
+      if (iniciarAutomatico) {
+        playerRef.current.unMute();
+        playerRef.current.loadVideoById(videoId);
+        playerRef.current.playVideo();
+      } else {
+        playerRef.current.cueVideoById(videoId);
+      }
+    } catch {
+      // ignora caso a instância do player ainda esteja inicializando
+    }
+  }, []);
 
-      if (!window.YT?.Player || !playerContainerRef.current) return;
+  // Carrega a YouTube IFrame API e mantém UMA única instância persistente do player
+  // (evita recriar o iframe a cada faixa, o que bloqueava autoplay no 1º toque em mobile)
+  useEffect(() => {
+    let desmontado = false;
 
+    const montarPlayerPersistente = () => {
+      if (desmontado || playerRef.current || !window.YT?.Player || !playerContainerRef.current) {
+        return;
+      }
+
+      playerContainerRef.current.innerHTML = '';
       const host = document.createElement('div');
       playerContainerRef.current.appendChild(host);
 
       playerRef.current = new window.YT.Player(host, {
         height: '200',
         width: '200',
-        videoId,
         playerVars: {
-          autoplay: autoPlayRef.current ? 1 : 0,
+          autoplay: 0,
           controls: 0,
           enablejsapi: 1,
           playsinline: 1,
           origin: window.location.origin,
         },
         events: {
-          onReady: (e) => {
-            if (autoPlayRef.current) {
-              e.target.playVideo();
+          onReady: () => {
+            if (desmontado) return;
+            playerReadyRef.current = true;
+
+            if (videoPendenteRef.current) {
+              const { videoId, iniciarAutomatico } = videoPendenteRef.current;
+              videoPendenteRef.current = null;
+              carregarNoPlayer(videoId, iniciarAutomatico);
             }
           },
           onStateChange: (e) => {
-            // 1 = PLAYING, 2 = PAUSED, 0 = ENDED
-            setTocando(e.data === 1);
-            if (e.data === 0) setTempoAtual(0);
+            if (desbloqueandoAudioRef.current) return;
+            // 1 = PLAYING, 2 = PAUSED, 0 = ENDED, 5 = CUED, -1 = UNSTARTED
+            if (e.data === 1) {
+              setTocando(true);
+            } else if (e.data === 2 || e.data === 0 || e.data === 5 || e.data === -1) {
+              setTocando(false);
+              if (e.data === 0) setTempoAtual(0);
+            }
           },
           onError: (e) => {
+            const videoId = videoAtualIdRef.current;
+            const letraCorrente = letraAtualRef.current;
+            if (!videoId) return;
+
             console.warn('[Player YouTube] Vídeo indisponível para embed:', videoId, 'código:', e.data);
             setTocando(false);
 
@@ -164,31 +189,40 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
               idsFalhosRef.current.push(videoId);
             }
 
-            const candidatosLocais = (letraAtual?.youtubeCandidatos ?? []).filter(
+            const candidatosLocais = (letraCorrente?.youtubeCandidatos ?? []).filter(
               (id) => id && !idsFalhosRef.current.includes(id)
             );
 
             if (candidatosLocais.length > 0) {
               const proximoId = candidatosLocais[0];
-              setLetraAtual((prev) =>
-                prev ? { ...prev, youtubeVideoId: proximoId, youtubeCandidatos: candidatosLocais } : null
-              );
+              setLetraAtual((prev) => {
+                const atualizado = prev
+                  ? { ...prev, youtubeVideoId: proximoId, youtubeCandidatos: candidatosLocais }
+                  : null;
+                if (atualizado) letraCacheRef.current.set(atualizado.musicaId, atualizado);
+                return atualizado;
+              });
+              carregarNoPlayer(proximoId, autoPlayRef.current);
               return;
             }
 
-            const musicaIdAtual = letraAtual?.musicaId;
+            const musicaIdAtual = letraCorrente?.musicaId;
             if (musicaIdAtual && !jaBuscouAlternativoRef.current) {
               jaBuscouAlternativoRef.current = true;
               musicaService
                 .obterAudioAlternativo(musicaIdAtual, idsFalhosRef.current)
                 .then((novos) => {
                   const validos = novos.filter((id) => id && !idsFalhosRef.current.includes(id));
-                  if (validos.length > 0) {
-                    setLetraAtual((prev) =>
-                      prev && prev.musicaId === musicaIdAtual
-                        ? { ...prev, youtubeVideoId: validos[0], youtubeCandidatos: validos }
-                        : prev
-                    );
+                  if (validos.length > 0 && letraAtualRef.current?.musicaId === musicaIdAtual) {
+                    setLetraAtual((prev) => {
+                      const atualizado =
+                        prev && prev.musicaId === musicaIdAtual
+                          ? { ...prev, youtubeVideoId: validos[0], youtubeCandidatos: validos }
+                          : prev;
+                      if (atualizado) letraCacheRef.current.set(atualizado.musicaId, atualizado);
+                      return atualizado;
+                    });
+                    carregarNoPlayer(validos[0], autoPlayRef.current);
                   }
                 })
                 .catch(() => {});
@@ -198,16 +232,41 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       });
     };
 
-    if (window.YT?.Player) {
-      montarPlayer();
-    } else {
-      window.onYouTubeIframeAPIReady = montarPlayer;
+    if (!window.YT && !document.getElementById('yt-iframe-script')) {
+      const tag = document.createElement('script');
+      tag.id = 'yt-iframe-script';
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.body.appendChild(tag);
     }
 
+    if (window.YT?.Player) {
+      montarPlayerPersistente();
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prevReady?.();
+        montarPlayerPersistente();
+      };
+    }
+
+    const containerAtual = playerContainerRef.current;
+
     return () => {
-      destruirPlayer();
+      desmontado = true;
+      playerReadyRef.current = false;
+      if (playerRef.current) {
+        try {
+          playerRef.current.destroy();
+        } catch {
+          // ignora caso já tenha sido destruído
+        }
+        playerRef.current = null;
+      }
+      if (containerAtual) {
+        containerAtual.innerHTML = '';
+      }
     };
-  }, [letraAtual?.youtubeVideoId, letraAtual?.musicaId, letraAtual?.youtubeCandidatos]);
+  }, [carregarNoPlayer]);
 
   // Atualiza tempoAtual periodicamente enquanto a música está tocando
   useEffect(() => {
@@ -246,13 +305,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [tempoAtual, indiceVersoAtivo]);
 
   const alternarPlayPause = useCallback(() => {
-    if (!playerRef.current) return;
+    if (!playerRef.current || !playerReadyRef.current) return;
     if (tocando) {
+      autoPlayRef.current = false;
       playerRef.current.pauseVideo();
     } else {
-      playerRef.current.playVideo();
+      autoPlayRef.current = true;
+      try {
+        playerRef.current.unMute();
+      } catch {
+        // ignora
+      }
+      if (videoAtualIdRef.current) {
+        playerRef.current.playVideo();
+      } else if (letraAtualRef.current?.youtubeVideoId) {
+        carregarNoPlayer(letraAtualRef.current.youtubeVideoId, true);
+      }
     }
-  }, [tocando]);
+  }, [tocando, carregarNoPlayer]);
 
   const selecionarMusica = useCallback(
     async (musica: Musica, iniciarAutomatico = false) => {
@@ -277,19 +347,68 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       idsFalhosRef.current = [];
       jaBuscouAlternativoRef.current = false;
       setMusicaAtual(musica);
-      setLetraAtual(null);
       setMostrarTraducao(false);
       setTocando(false);
       setTempoAtual(0);
+
+      // Se já temos a letra/videoId em cache, carrega de forma 100% síncrona no gesto de clique
+      const letraEmCache = letraCacheRef.current.get(musica.id);
+      if (letraEmCache) {
+        setLetraAtual(letraEmCache);
+        setCarregandoLetra(false);
+        if (letraEmCache.youtubeVideoId) {
+          carregarNoPlayer(letraEmCache.youtubeVideoId, iniciarAutomatico);
+        } else if (playerRef.current && playerReadyRef.current) {
+          try {
+            playerRef.current.pauseVideo();
+          } catch {
+            // ignora
+          }
+        }
+        return;
+      }
+
+      // Em mobile (iOS Safari / Android Chrome), desbloqueia o áudio do iframe de forma síncrona
+      // dentro do gesto do usuário antes da chamada assíncrona da API
+      if (playerRef.current && playerReadyRef.current) {
+        try {
+          if (iniciarAutomatico) {
+            desbloqueandoAudioRef.current = true;
+            playerRef.current.mute();
+            playerRef.current.playVideo();
+          } else {
+            playerRef.current.pauseVideo();
+          }
+        } catch {
+          desbloqueandoAudioRef.current = false;
+        }
+      }
+
+      setLetraAtual(null);
       setCarregandoLetra(true);
 
       try {
         const dados = await musicaService.obterLetra(musica.id);
+        letraCacheRef.current.set(musica.id, dados);
         if (requisicaoLetraIdRef.current === reqId) {
           setLetraAtual(dados);
+          if (dados.youtubeVideoId) {
+            carregarNoPlayer(dados.youtubeVideoId, iniciarAutomatico);
+          } else {
+            desbloqueandoAudioRef.current = false;
+            videoAtualIdRef.current = null;
+            if (playerRef.current && playerReadyRef.current) {
+              try {
+                playerRef.current.pauseVideo();
+              } catch {
+                // ignora
+              }
+            }
+          }
         }
       } catch {
         if (requisicaoLetraIdRef.current === reqId) {
+          desbloqueandoAudioRef.current = false;
           setLetraAtual(null);
         }
       } finally {
@@ -298,7 +417,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [musicaAtual?.id, letraAtual, alternarPlayPause]
+    [musicaAtual?.id, letraAtual, alternarPlayPause, carregarNoPlayer]
   );
 
   const irParaTempo = useCallback(
@@ -376,17 +495,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (musicaAtual && musicaIds.includes(musicaAtual.id)) {
         requisicaoLetraIdRef.current++;
         autoPlayRef.current = false;
-        if (playerRef.current) {
+        desbloqueandoAudioRef.current = false;
+        videoAtualIdRef.current = null;
+        videoPendenteRef.current = null;
+        if (playerRef.current && playerReadyRef.current) {
           try {
-            playerRef.current.pauseVideo();
-            playerRef.current.destroy();
+            playerRef.current.stopVideo();
           } catch {
-            // ignora erro ao destruir player
+            // ignora erro ao parar player
           }
-          playerRef.current = null;
-        }
-        if (playerContainerRef.current) {
-          playerContainerRef.current.innerHTML = '';
         }
         setMusicaAtual(null);
         setLetraAtual(null);
@@ -454,10 +571,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             position: 'fixed',
             width: 200,
             height: 200,
-            left: '-9999px',
-            top: 0,
-            opacity: 0,
+            left: 0,
+            bottom: 0,
+            opacity: 0.001,
             pointerEvents: 'none',
+            zIndex: -1,
+            overflow: 'hidden',
           }}
         />
       </PlayerProgressContext.Provider>
