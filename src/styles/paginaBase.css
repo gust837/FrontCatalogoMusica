@@ -579,6 +579,7 @@ body.is-scrolled .floating-search-dock {
   justify-content: space-between;
   gap: 2px;
   cursor: pointer;
+  overflow: hidden;
 }
 
 .wave-bar {
@@ -734,7 +735,7 @@ body.is-scrolled .floating-search-dock {
   .player-center {
     grid-area: center;
     width: 100%;
-    gap: 10px;
+    gap: 8px;
   }
 
   .player-controls {
@@ -751,8 +752,26 @@ body.is-scrolled .floating-search-dock {
     height: 36px;
   }
 
+  .player-scrubber-wrap,
+  .player-scrubber-warp {
+    gap: 6px;
+  }
+
+  .wave-time {
+    font-size: 0.65rem;
+  }
+
   .waveform-rail {
     height: 24px;
+    gap: 2px;
+  }
+
+  .wave-bar {
+    min-width: 1.5px;
+  }
+
+  .wave-bar:nth-child(even) {
+    display: none;
   }
 
   .floating-search-dock {
