@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icons';
 import { useAuth } from '../contexts/AuthContext';
+import { usuarioService } from '../services/usuarioService';
 import {
   avancarLoteHistoriasPosLogin,
   obterLoteHistoriasAtual,
@@ -23,6 +24,8 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
   const [indiceHistoria, setIndiceHistoria] = useState(0);
   const [pausado, setPausado] = useState(false);
 
+  const [modo, setModo] = useState<'login' | 'cadastro'>('login');
+  const [nome, setNome] = useState('');
   const [email, setEmail] = useState(() => {
     try {
       return localStorage.getItem(EMAIL_LEMBRADO_KEY) || '';
@@ -31,7 +34,9 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
     }
   });
   const [senha, setSenha] = useState('');
+  const [confirmarSenha, setConfirmarSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
   const [lembrarDeMim, setLembrarDeMim] = useState(() => {
     try {
       return Boolean(localStorage.getItem(EMAIL_LEMBRADO_KEY));
@@ -42,6 +47,18 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const [avisoInfo, setAvisoInfo] = useState('');
+
+  const ehCadastro = modo === 'cadastro';
+
+  function alternarModo(novoModo: 'login' | 'cadastro') {
+    setModo(novoModo);
+    setErro('');
+    setAvisoInfo('');
+    setSenha('');
+    setConfirmarSenha('');
+    setMostrarSenha(false);
+    setMostrarConfirmarSenha(false);
+  }
 
   const historiaAtual = historias[indiceHistoria] ?? historias[0];
 
@@ -67,9 +84,60 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
     e.preventDefault();
     setErro('');
     setAvisoInfo('');
-    setCarregando(true);
 
     const emailLimpo = email.trim();
+
+    if (ehCadastro) {
+      const nomeLimpo = nome.trim();
+      if (!nomeLimpo) {
+        setErro('Informe seu nome completo.');
+        return;
+      }
+      if (senha.length < 8) {
+        setErro('A senha deve ter no mínimo 8 caracteres.');
+        return;
+      }
+      if (senha !== confirmarSenha) {
+        setErro('As senhas não coincidem.');
+        return;
+      }
+
+      setCarregando(true);
+      try {
+        await usuarioService.cadastrar({
+          nome: nomeLimpo,
+          email: emailLimpo,
+          senha,
+        });
+
+        try {
+          await login(emailLimpo, senha);
+          avancarLoteHistoriasPosLogin();
+          onLoginSucesso();
+        } catch {
+          alternarModo('login');
+          setAvisoInfo('Conta criada com sucesso! Agora entre com seu e-mail e senha.');
+        }
+      } catch (err: unknown) {
+        const resposta = (err as { response?: { status?: number; data?: { mensagem?: string; message?: string } | string } })?.response;
+        const dados = resposta?.data;
+        const msgApi =
+          typeof dados === 'string'
+            ? dados
+            : dados?.mensagem || dados?.message;
+
+        if (resposta?.status === 401 || resposta?.status === 403) {
+          setErro(msgApi || 'A API ainda está restringindo o cadastro público. Libere o endpoint de criação de usuário no backend.');
+        } else {
+          setErro(msgApi || 'Não foi possível criar sua conta. Verifique os dados e tente novamente.');
+        }
+      } finally {
+        setCarregando(false);
+      }
+      return;
+    }
+
+    setCarregando(true);
 
     try {
       await login(emailLimpo, senha);
@@ -198,17 +266,40 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
           )}
         </article>
 
-        {/* Card direito: Formulário de login */}
+        {/* Card direito: Formulário de login e cadastro */}
         <div className="login-card">
           <div className="login-header">
             <span className="login-brand-wordmark">Acervo</span>
-            <h1 className="login-titulo">Bem-vindo de volta</h1>
+            <h1 className="login-titulo">{ehCadastro ? 'Crie sua conta' : 'Bem-vindo de volta'}</h1>
             <p className="login-subtitulo">
-              Entre na sua conta para explorar um mundo de músicas e histórias.
+              {ehCadastro
+                ? 'Cadastre-se para favoritar músicas e personalizar seu perfil no Acervo.'
+                : 'Entre na sua conta para explorar um mundo de músicas e histórias.'}
             </p>
           </div>
 
           <form className="login-form" onSubmit={aoEnviar}>
+            {ehCadastro && (
+              <div className="login-input-wrap">
+                <span className="login-input-icon" aria-hidden="true">
+                  <Icon name="perfil" size={17} />
+                </span>
+                <label htmlFor="cadastroNome" className="sr-only">
+                  Nome completo
+                </label>
+                <input
+                  id="cadastroNome"
+                  type="text"
+                  className="login-input"
+                  placeholder="Nome completo"
+                  autoComplete="name"
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
             <div className="login-input-wrap">
               <span className="login-input-icon" aria-hidden="true">
                 <Icon name="perfil" size={17} />
@@ -220,7 +311,7 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
                 id="loginEmail"
                 type="email"
                 className="login-input"
-                placeholder="Usuário (e-mail)"
+                placeholder={ehCadastro ? 'E-mail' : 'Usuário (e-mail)'}
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -239,8 +330,9 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
                 id="loginSenha"
                 type={mostrarSenha ? 'text' : 'password'}
                 className="login-input login-input-password"
-                placeholder="Senha"
-                autoComplete="current-password"
+                placeholder={ehCadastro ? 'Senha (mín. 8 caracteres)' : 'Senha'}
+                autoComplete={ehCadastro ? 'new-password' : 'current-password'}
+                minLength={ehCadastro ? 8 : undefined}
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
                 required
@@ -255,36 +347,76 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
               </button>
             </div>
 
-            <div className="login-options-row">
-              <label className="login-remember">
+            {ehCadastro && (
+              <div className="login-input-wrap">
+                <span className="login-input-icon" aria-hidden="true">
+                  <Icon name="lock" size={17} />
+                </span>
+                <label htmlFor="cadastroConfirmarSenha" className="sr-only">
+                  Confirmar senha
+                </label>
                 <input
-                  type="checkbox"
-                  checked={lembrarDeMim}
-                  onChange={(e) => setLembrarDeMim(e.target.checked)}
+                  id="cadastroConfirmarSenha"
+                  type={mostrarConfirmarSenha ? 'text' : 'password'}
+                  className="login-input login-input-password"
+                  placeholder="Confirmar senha"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={confirmarSenha}
+                  onChange={(e) => setConfirmarSenha(e.target.value)}
+                  required
                 />
-                <span>Lembrar de mim</span>
-              </label>
+                <button
+                  type="button"
+                  className="login-eye-btn"
+                  onClick={() => setMostrarConfirmarSenha((atual) => !atual)}
+                  aria-label={mostrarConfirmarSenha ? 'Ocultar confirmação de senha' : 'Mostrar confirmação de senha'}
+                >
+                  <Icon name={mostrarConfirmarSenha ? 'eye' : 'eye-off'} size={17} />
+                </button>
+              </div>
+            )}
 
-              <button
-                type="button"
-                className="login-inline-link"
-                onClick={() =>
-                  setAvisoInfo(
-                    'Para redefinir sua senha, solicite a atualização ao administrador do Acervo.'
-                  )
-                }
-              >
-                Esqueceu a senha?
-              </button>
-            </div>
+            {!ehCadastro && (
+              <div className="login-options-row">
+                <label className="login-remember">
+                  <input
+                    type="checkbox"
+                    checked={lembrarDeMim}
+                    onChange={(e) => setLembrarDeMim(e.target.checked)}
+                  />
+                  <span>Lembrar de mim</span>
+                </label>
+
+                <button
+                  type="button"
+                  className="login-inline-link"
+                  onClick={() =>
+                    setAvisoInfo(
+                      'Para redefinir sua senha, solicite a atualização ao administrador do Acervo.'
+                    )
+                  }
+                >
+                  Esqueceu a senha?
+                </button>
+              </div>
+            )}
 
             {erro && <p className="login-erro" role="alert">{erro}</p>}
             {avisoInfo && <p className="login-info" role="status">{avisoInfo}</p>}
 
             <div className="login-acoes">
               <button type="submit" className="login-submit-btn" disabled={carregando}>
-                <Icon name="login" size={17} />
-                <span>{carregando ? 'Entrando...' : 'Entrar'}</span>
+                <Icon name={ehCadastro ? 'plus' : 'login'} size={17} />
+                <span>
+                  {ehCadastro
+                    ? carregando
+                      ? 'Criando conta...'
+                      : 'Criar conta'
+                    : carregando
+                      ? 'Entrando...'
+                      : 'Entrar'}
+                </span>
               </button>
 
               <div className="login-divider" aria-hidden="true">
@@ -298,17 +430,13 @@ export function LoginPage({ onLoginSucesso, onVoltar }: LoginPageProps) {
           </form>
 
           <p className="login-footer-text">
-            Ainda não tem conta?{' '}
+            {ehCadastro ? 'Já tem uma conta?' : 'Ainda não tem conta?'}{' '}
             <button
               type="button"
               className="login-inline-link"
-              onClick={() =>
-                setAvisoInfo(
-                  'O cadastro de novas contas é feito pela administração. Você pode continuar como visitante agora mesmo!'
-                )
-              }
+              onClick={() => alternarModo(ehCadastro ? 'login' : 'cadastro')}
             >
-              Criar conta
+              {ehCadastro ? 'Entrar' : 'Criar conta'}
             </button>
           </p>
         </div>
